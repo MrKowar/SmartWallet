@@ -1996,17 +1996,50 @@
     .split-presets{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px;}
     .split-preset{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 12px;border-radius:14px;border:1px solid var(--line);background:var(--surface-2);color:var(--text);font:inherit;font-size:14px;font-weight:600;cursor:pointer;text-align:left;}
     .split-preset.active{border-color:var(--accent);background:var(--accent-soft);}
-    .split-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px;}
-    .split-grid .modal-input{margin-bottom:0;}
+    .split-sec{margin-top:14px;text-align:left;}
+    .split-sum-wrap{display:flex;align-items:baseline;justify-content:center;gap:6px;padding:10px 14px;margin-bottom:8px;border-radius:16px;background:var(--surface-2);border:1px solid var(--line-strong);}
+    .split-sum-wrap:focus-within{border-color:var(--accent);}
+    .split-sum{flex:1;min-width:0;border:none;background:transparent;color:var(--text);font:inherit;font-size:32px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums;outline:none;}
+    .split-sum::-webkit-outer-spin-button,.split-sum::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
+    .split-sum-wrap span{flex:1;font-size:26px;font-weight:600;color:var(--text-dim);}
+    .seg3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
+    .seg3-opt{position:relative;display:flex;}
+    .seg3-opt input{position:absolute;opacity:0;pointer-events:none;}
+    .seg3-opt span{
+      flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:56px;padding:6px 4px;
+      border-radius:14px;border:1px solid var(--line);background:var(--surface-2);color:var(--text-soft);
+      font-size:12.5px;line-height:1.2;text-align:center;cursor:pointer;
+      transition:background-color 160ms ease, border-color 160ms ease, color 160ms ease, transform 160ms var(--ease-out-strong);
+    }
+    .seg3-opt span b{font-size:14.5px;font-weight:700;color:var(--text);}
+    .seg3-opt input:checked + span{border-color:var(--accent);background:var(--accent-soft);color:#BFD6FF;box-shadow:0 0 0 1px var(--accent) inset;}
+    .seg3-opt input:focus-visible + span{outline:2px solid var(--accent-2);outline-offset:2px;}
+    .seg3-opt span:active{transform:scale(.97);}
+    .split-row2{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:end;}
+    .stepper{display:flex;align-items:center;height:52px;border-radius:14px;border:1px solid var(--line-strong);background:var(--surface-2);overflow:hidden;}
+    .stepper-btn{width:48px;height:100%;border:none;background:transparent;color:var(--accent-2);font:inherit;font-size:24px;font-weight:500;cursor:pointer;}
+    .stepper-btn:active{background:var(--surface-3);}
+    .stepper input{width:44px;height:100%;border:none;background:transparent;color:var(--text);font:inherit;font-size:18px;font-weight:700;text-align:center;-moz-appearance:textfield;font-variant-numeric:tabular-nums;}
+    .stepper input::-webkit-outer-spin-button,.stepper input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
+    .split-date{height:52px;margin:0 !important;}
     .split-first{display:flex;align-items:center;gap:10px;margin:14px 2px 6px;font-size:14.5px;color:var(--text);text-align:left;cursor:pointer;}
     .split-first input{width:20px;height:20px;accent-color:var(--accent);}
     .split-preview{margin:12px 0 4px;padding:10px 12px;border-radius:14px;background:var(--surface-2);border:1px solid var(--line);text-align:left;font-size:13.5px;}
     .split-preview .dim{color:var(--text-dim);}
-    .split-head{font-weight:700;color:var(--text);margin-bottom:6px;}
-    .split-row{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:6px 0;border-top:1px solid var(--line);color:var(--text-soft);}
-    .split-row b{color:var(--text);font-variant-numeric:tabular-nums;}
-    .split-row small{grid-column:1 / -1;font-size:12px;color:var(--text-dim);}
-    .split-row.is-paid small{color:var(--income);}
+    .split-head{display:flex;flex-direction:column;gap:2px;margin-bottom:10px;font-size:14px;color:var(--text-soft);}
+    .split-head b{font-size:20px;color:var(--text);font-variant-numeric:tabular-nums;}
+    .split-head span{font-size:12.5px;color:var(--text-dim);}
+    .split-timeline{list-style:none;margin:0;padding:0;}
+    .split-timeline li{position:relative;display:grid;grid-template-columns:16px 1fr auto;align-items:center;gap:2px 10px;padding:6px 0;}
+    .split-timeline li::before{content:'';position:absolute;left:5px;top:-50%;bottom:50%;width:2px;background:var(--line-strong);}
+    .split-timeline li:first-child::before{display:none;}
+    .split-dot{width:12px;height:12px;border-radius:50%;border:2px solid var(--accent-2);background:var(--surface-2);position:relative;z-index:1;}
+    .split-timeline li.is-paid .split-dot{background:var(--income);border-color:var(--income);}
+    .split-when{color:var(--text);font-size:13.5px;}
+    .split-timeline b{color:var(--text);font-variant-numeric:tabular-nums;}
+    .split-timeline small{grid-column:2 / -1;font-size:12px;color:var(--text-dim);margin-top:-2px;}
+    .split-timeline li.is-paid small{color:var(--income);}
+    @media (prefers-reduced-motion: reduce){ .seg3-opt span{transition:none;} .seg3-opt span:active{transform:none;} }
     #modal-loan-detail.is-split .loan-tool{display:none;}
 
     /* ----- Фокус для клавиатуры и TalkBack ----- */
@@ -2660,27 +2693,36 @@
     </div>
     <p class="sheet-note" id="split-preset-hint"></p>
 
-    <label class="field-label" for="split-name">Что купили</label>
-    <input type="text" class="modal-input field-text" id="split-name" maxlength="40" placeholder="Например: Кроссовки" autocomplete="off">
-    <div class="split-grid">
+    <div class="split-sec">
+      <label class="field-label" for="split-sum">Сумма покупки</label>
+      <div class="split-sum-wrap">
+        <input type="number" class="split-sum" id="split-sum" inputmode="decimal" placeholder="0" oninput="updateSplitPreview()">
+        <span aria-hidden="true">₽</span>
+      </div>
+      <input type="text" class="modal-input field-text" id="split-name" maxlength="40" placeholder="Что купили, например: Кроссовки" autocomplete="off" aria-label="Что купили">
+    </div>
+
+    <div class="split-sec">
+      <div class="field-label" id="split-interval-label">Как платить</div>
+      <div class="seg3" role="radiogroup" aria-labelledby="split-interval-label">
+        <label class="seg3-opt"><input type="radio" name="split-interval" value="1w" onchange="updateSplitPreview()"><span><b>Каждую</b> неделю</span></label>
+        <label class="seg3-opt"><input type="radio" name="split-interval" value="2w" onchange="updateSplitPreview()"><span><b>Каждые 2</b> недели</span></label>
+        <label class="seg3-opt"><input type="radio" name="split-interval" value="1m" onchange="updateSplitPreview()"><span><b>Каждый</b> месяц</span></label>
+      </div>
+    </div>
+
+    <div class="split-sec split-row2">
       <div>
-        <label class="field-label" for="split-sum">Сумма покупки, ₽</label>
-        <input type="number" class="modal-input field-text" id="split-sum" inputmode="decimal" placeholder="12000" oninput="updateSplitPreview()">
+        <div class="field-label" id="split-parts-label">Частей</div>
+        <div class="stepper" role="group" aria-labelledby="split-parts-label">
+          <button type="button" class="stepper-btn" onclick="stepSplitParts(-1)" aria-label="Меньше частей">−</button>
+          <input type="number" id="split-parts" inputmode="numeric" min="2" max="24" oninput="updateSplitPreview()" aria-labelledby="split-parts-label">
+          <button type="button" class="stepper-btn" onclick="stepSplitParts(1)" aria-label="Больше частей">+</button>
+        </div>
       </div>
       <div>
-        <label class="field-label" for="split-parts">Частей</label>
-        <input type="number" class="modal-input field-text" id="split-parts" inputmode="numeric" min="2" max="24" oninput="updateSplitPreview()">
-      </div>
-      <div>
-        <label class="field-label" for="split-interval">Платить</label>
-        <select class="modal-input field-text" id="split-interval" onchange="updateSplitPreview()">
-          <option value="2w">Раз в 2 недели</option>
-          <option value="1m">Раз в месяц</option>
-        </select>
-      </div>
-      <div>
-        <label class="field-label" for="split-start">Дата первой части</label>
-        <input type="date" class="modal-input field-text" id="split-start" onchange="updateSplitPreview()">
+        <label class="field-label" for="split-start">Первая часть</label>
+        <input type="date" class="modal-input field-text split-date" id="split-start" onchange="updateSplitPreview()">
       </div>
     </div>
 
@@ -4627,7 +4669,7 @@
       document.getElementById('loan-detail-summary').innerHTML = `
       <div class="loan-calc">
         Осталось заплатить: <span class="big">${rub(loanBalance(loan))}</span><br>
-        Покупка ${rub(loan.principal)} · ${loan.months} ${plural(Number(loan.months), 'часть', 'части', 'частей')} ${loan.interval === '1m' ? 'раз в месяц' : 'раз в 2 недели'} · без переплаты ·
+        Покупка ${rub(loan.principal)} · ${loan.months} ${plural(Number(loan.months), 'часть', 'части', 'частей')} ${SPLIT_INTERVAL_TEXT[loan.interval] || 'раз в 2 недели'} · без переплаты ·
         осталось <strong>${unpaid.length} ${plural(unpaid.length, 'платёж', 'платежа', 'платежей')}</strong>
       </div>`;
     } else document.getElementById('loan-detail-summary').innerHTML = `
@@ -5925,7 +5967,7 @@
   // ===== СПЛИТ / РАССРОЧКА =====
   const SPLIT_PRESETS = {
     yandex:  { name: 'Яндекс Сплит', icon: '🟡', parts: 4, interval: '2w', firstPaid: true,
-               hint: 'Обычно 4 части раз в 2 недели, первая — при покупке. Бывает и на 2, 4 или 6 месяцев — тогда выберите «Раз в месяц».' },
+               hint: 'Первая часть — при покупке. Платите каждую неделю, раз в 2 недели или раз в месяц — выберите ниже, как у вас.' },
     dolyami: { name: 'Долями', icon: '🟢', parts: 4, interval: '2w', firstPaid: true,
                hint: '4 части по 25% раз в 2 недели, первая списывается при покупке.' },
     ozon:    { name: 'Ozon Рассрочка', icon: '🔵', parts: 6, interval: '1m', firstPaid: false,
@@ -5953,7 +5995,7 @@
       b.setAttribute('aria-checked', b.dataset.p === key ? 'true' : 'false');
     });
     document.getElementById('split-parts').value = p.parts;
-    document.getElementById('split-interval').value = p.interval;
+    setSplitInterval(p.interval);
     document.getElementById('split-first-paid').checked = p.firstPaid;
     // Если при покупке ничего не платят (Ozon), первая часть — через один интервал
     document.getElementById('split-start').value = isoDate(p.firstPaid ? new Date() : addSplitStep(new Date(), p.interval, 1));
@@ -5963,7 +6005,8 @@
 
   function addSplitStep(date, interval, k) {
     const d = new Date(date);
-    if (interval === '2w') d.setDate(d.getDate() + 14 * k);
+    if (interval === '1w') d.setDate(d.getDate() + 7 * k);
+    else if (interval === '2w') d.setDate(d.getDate() + 14 * k);
     else {
       const day = d.getDate();
       d.setDate(1);
@@ -5973,10 +6016,24 @@
     return d;
   }
 
+  function setSplitInterval(v) {
+    const r = document.querySelector(`input[name="split-interval"][value="${v}"]`);
+    if (r) r.checked = true;
+  }
+
+  function stepSplitParts(delta) {
+    const input = document.getElementById('split-parts');
+    const v = Math.min(24, Math.max(2, (parseInt(input.value, 10) || 4) + delta));
+    input.value = v;
+    updateSplitPreview();
+  }
+
+  const SPLIT_INTERVAL_TEXT = { '1w': 'каждую неделю', '2w': 'раз в 2 недели', '1m': 'раз в месяц' };
+
   function readSplitForm() {
     const sum = parseFloat(String(document.getElementById('split-sum').value).replace(',', '.'));
     const parts = parseInt(document.getElementById('split-parts').value, 10);
-    const interval = document.getElementById('split-interval').value;
+    const interval = (document.querySelector('input[name="split-interval"]:checked') || {}).value || '2w';
     const start = parseIso(document.getElementById('split-start').value || isoDate(new Date()));
     const firstPaid = document.getElementById('split-first-paid').checked;
     const src = (document.querySelector('input[name="split-src"]:checked') || {}).value || 'balance';
@@ -5995,13 +6052,20 @@
     document.getElementById('split-savings-src').hidden = !(f.firstPaid && f.src === 'savings');
     const box = document.getElementById('split-preview');
     if (!f.valid) { box.innerHTML = '<span class="dim">Введите сумму и число частей — здесь появится график.</span>'; return; }
-    box.innerHTML = `<div class="split-head">${f.parts} ${plural(f.parts, 'часть', 'части', 'частей')} по ${rub(f.schedule[0].amount)} · без переплаты</div>` +
+    const last = f.schedule[f.schedule.length - 1];
+    box.innerHTML = `
+      <div class="split-head">
+        <b>${rub(f.schedule[0].amount)}</b> ${SPLIT_INTERVAL_TEXT[f.interval]}
+        <span>${f.parts} ${plural(f.parts, 'часть', 'части', 'частей')} · до ${formatShortDate(parseIso(last.due))} · без переплаты</span>
+      </div>
+      <ol class="split-timeline">` +
       f.schedule.map((p, i) => `
-        <div class="split-row ${i === 0 && f.firstPaid ? 'is-paid' : ''}">
-          <span>№${p.n} · ${formatShortDate(parseIso(p.due))}</span>
+        <li class="${i === 0 && f.firstPaid ? 'is-paid' : ''}">
+          <span class="split-dot" aria-hidden="true"></span>
+          <span class="split-when">${formatShortDate(parseIso(p.due))}</span>
           <b>${rub(p.amount)}</b>
           <small>${i === 0 && f.firstPaid ? 'оплачена' : 'в обязательные'}</small>
-        </div>`).join('');
+        </li>`).join('') + '</ol>';
   }
 
   function saveSplit() {

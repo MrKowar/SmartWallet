@@ -1960,6 +1960,55 @@
     .receipt-chip{display:inline-flex;align-items:center;gap:5px;padding:6px 10px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line);font-size:13px;color:var(--text-soft);}
     .receipt-chip b{color:var(--text);font-weight:700;font-variant-numeric:tabular-nums;}
 
+    /* ----- Долги перед отложенными ----- */
+    .debts-card{border-color:rgba(248,113,113,.4) !important;background:linear-gradient(180deg,rgba(248,113,113,.10),var(--surface)) !important;}
+    .debts-card[hidden]{display:none;}
+    .debts-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;}
+    .debts-head .title{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#FCA5A5;}
+    .debts-total{font-size:18px;font-weight:700;color:#FECACA;font-variant-numeric:tabular-nums;}
+    .debts-hint{margin:6px 0 4px;font-size:12.5px;line-height:1.45;color:var(--text-soft);}
+    .debt-row{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line);}
+    .debt-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}
+    .debt-text b{font-size:14.5px;color:var(--text);overflow-wrap:anywhere;}
+    .debt-text small{font-size:12.5px;color:#FCA5A5;line-height:1.4;}
+
+    /* ----- Лист оплаты ----- */
+    .pay-amount{margin:-4px 0 12px;text-align:center;font-size:30px;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums;}
+    .pay-breakdown{padding:8px 12px;border-radius:14px;background:var(--surface-2);border:1px solid var(--line);margin-bottom:8px;}
+    .pay-breakdown .why-row{color:var(--text-soft);}
+    .pay-breakdown .why-row b{color:var(--text);}
+    .pay-breakdown .why-row.is-warn span,.pay-breakdown .why-row.is-warn b{color:#FCA5A5;}
+    .src-list{display:flex;flex-direction:column;gap:8px;}
+    .src-opt{display:flex;align-items:flex-start;gap:10px;padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--surface-2);cursor:pointer;text-align:left;}
+    .src-opt:has(input:checked){border-color:var(--accent);background:var(--accent-soft);}
+    .src-opt input{margin-top:3px;accent-color:var(--accent);width:18px;height:18px;flex-shrink:0;}
+    .src-opt span{display:flex;flex-direction:column;gap:2px;}
+    .src-opt b{font-size:14.5px;color:var(--text);}
+    .src-opt small{font-size:12.5px;color:var(--text-soft);line-height:1.4;}
+    .src-select{width:100%;margin-top:8px;min-height:48px;padding:0 12px;border-radius:12px;border:1px solid var(--line-strong);background:var(--surface-2);color:var(--text);font:inherit;font-size:16px;}
+    .src-select[hidden]{display:none;}
+
+    /* ----- Сплит ----- */
+    .hub-btn-split{grid-column:1 / -1;min-height:64px !important;flex-direction:row !important;justify-content:flex-start !important;gap:12px !important;padding:12px 16px !important;
+      background:var(--surface) !important;border:1px solid var(--line-strong) !important;color:var(--text) !important;text-align:left;}
+    .hub-btn-split small{display:block;margin-left:auto;font-size:12px;font-weight:500;color:var(--text-dim);}
+    .hub-btn-split .hub-ic{background:rgba(139,92,246,.16);color:#B79CFF;}
+    .split-presets{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px;}
+    .split-preset{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 12px;border-radius:14px;border:1px solid var(--line);background:var(--surface-2);color:var(--text);font:inherit;font-size:14px;font-weight:600;cursor:pointer;text-align:left;}
+    .split-preset.active{border-color:var(--accent);background:var(--accent-soft);}
+    .split-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px;}
+    .split-grid .modal-input{margin-bottom:0;}
+    .split-first{display:flex;align-items:center;gap:10px;margin:14px 2px 6px;font-size:14.5px;color:var(--text);text-align:left;cursor:pointer;}
+    .split-first input{width:20px;height:20px;accent-color:var(--accent);}
+    .split-preview{margin:12px 0 4px;padding:10px 12px;border-radius:14px;background:var(--surface-2);border:1px solid var(--line);text-align:left;font-size:13.5px;}
+    .split-preview .dim{color:var(--text-dim);}
+    .split-head{font-weight:700;color:var(--text);margin-bottom:6px;}
+    .split-row{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:6px 0;border-top:1px solid var(--line);color:var(--text-soft);}
+    .split-row b{color:var(--text);font-variant-numeric:tabular-nums;}
+    .split-row small{grid-column:1 / -1;font-size:12px;color:var(--text-dim);}
+    .split-row.is-paid small{color:var(--income);}
+    #modal-loan-detail.is-split .loan-tool{display:none;}
+
     /* ----- Фокус для клавиатуры и TalkBack ----- */
     button:focus-visible,input:focus-visible,select:focus-visible,[role="button"]:focus-visible{
       outline:2px solid var(--accent-2);outline-offset:2px;
@@ -2175,6 +2224,15 @@
     <div id="obligations-list"></div>
   </div>
 
+  <div class="card debts-card" id="debts-card" hidden>
+    <div class="debts-head">
+      <span class="title">Вернуть в отложенные</span>
+      <span class="debts-total" id="debts-total"></span>
+    </div>
+    <div class="debts-hint">Эти деньги взяты из отложенных. С выплаты они откладываются в первую очередь — переведите их обратно и нажмите «Вернул».</div>
+    <div id="debts-list"></div>
+  </div>
+
   <div class="card auto-dist-summary" id="auto-dist-card">
     <div class="auto-dist-title">
       <span>Куда делится доход (<span id="auto-dist-period-label">Текущая неделя</span>)</span>
@@ -2218,6 +2276,7 @@
   <div class="hub-actions">
     <button class="hub-btn hub-btn-goal" onclick="openModal('add-goal')"><span class="hub-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg></span>Новая цель</button>
     <button class="hub-btn hub-btn-loan" onclick="openAddLoan()"><span class="hub-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg></span>Новый кредит</button>
+    <button class="hub-btn hub-btn-split" onclick="openAddSplit()"><span class="hub-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M9 6v12M15 6v12"/></svg></span>Сплит / рассрочка<small>Яндекс Сплит, Долями, Ozon</small></button>
   </div>
 
   <div class="section-title">Кредиты</div>
@@ -2567,6 +2626,79 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg>
       Фото из галереи
     </button>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-pay">
+  <div class="modal-content">
+    <div class="modal-handle"></div>
+    <div class="modal-title" id="pay-title">Оплата</div>
+    <div class="pay-amount" id="pay-amount"></div>
+    <div class="pay-breakdown" id="pay-breakdown"></div>
+    <div id="pay-choice" hidden>
+      <div class="field-label">Где взять недостающие <b id="pay-short"></b></div>
+      <div class="src-list" role="radiogroup" aria-label="Источник недостающих денег">
+        <label class="src-opt"><input type="radio" name="pay-src" value="balance" checked> <span><b>С баланса на траты</b><small>Сумма уменьшит «Доступно до выплаты»</small></span></label>
+        <label class="src-opt"><input type="radio" name="pay-src" value="savings"> <span><b>Из отложенных</b><small>Баланс не тронется. Взятое нужно будет вернуть со следующей выплаты</small></span></label>
+      </div>
+      <select class="src-select" id="pay-savings-src" aria-label="Из каких отложенных" hidden></select>
+    </div>
+    <button class="modal-btn modal-btn-primary" type="button" id="pay-confirm" onclick="confirmPay()">Оплатить</button>
+    <button class="modal-btn modal-btn-cancel" type="button" onclick="closeModal('pay')">Отмена</button>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-add-split">
+  <div class="modal-content">
+    <div class="modal-handle"></div>
+    <div class="modal-title">Сплит / рассрочка</div>
+    <div class="split-presets" role="radiogroup" aria-label="Сервис">
+      <button type="button" class="split-preset" data-p="yandex" onclick="pickSplitPreset('yandex')"><span>🟡</span>Яндекс Сплит</button>
+      <button type="button" class="split-preset" data-p="dolyami" onclick="pickSplitPreset('dolyami')"><span>🟢</span>Долями</button>
+      <button type="button" class="split-preset" data-p="ozon" onclick="pickSplitPreset('ozon')"><span>🔵</span>Ozon Рассрочка</button>
+      <button type="button" class="split-preset" data-p="other" onclick="pickSplitPreset('other')"><span>🧩</span>Другое</button>
+    </div>
+    <p class="sheet-note" id="split-preset-hint"></p>
+
+    <label class="field-label" for="split-name">Что купили</label>
+    <input type="text" class="modal-input field-text" id="split-name" maxlength="40" placeholder="Например: Кроссовки" autocomplete="off">
+    <div class="split-grid">
+      <div>
+        <label class="field-label" for="split-sum">Сумма покупки, ₽</label>
+        <input type="number" class="modal-input field-text" id="split-sum" inputmode="decimal" placeholder="12000" oninput="updateSplitPreview()">
+      </div>
+      <div>
+        <label class="field-label" for="split-parts">Частей</label>
+        <input type="number" class="modal-input field-text" id="split-parts" inputmode="numeric" min="2" max="24" oninput="updateSplitPreview()">
+      </div>
+      <div>
+        <label class="field-label" for="split-interval">Платить</label>
+        <select class="modal-input field-text" id="split-interval" onchange="updateSplitPreview()">
+          <option value="2w">Раз в 2 недели</option>
+          <option value="1m">Раз в месяц</option>
+        </select>
+      </div>
+      <div>
+        <label class="field-label" for="split-start">Дата первой части</label>
+        <input type="date" class="modal-input field-text" id="split-start" onchange="updateSplitPreview()">
+      </div>
+    </div>
+
+    <label class="split-first"><input type="checkbox" id="split-first-paid" onchange="updateSplitPreview()"> <span>Первая часть уже оплачена при покупке</span></label>
+    <div id="split-first-src" hidden>
+      <div class="field-label">Откуда взяли деньги на первую часть</div>
+      <div class="src-list" role="radiogroup" aria-label="Источник первой части">
+        <label class="src-opt"><input type="radio" name="split-src" value="balance" checked onchange="updateSplitPreview()"> <span><b>С баланса на траты</b><small>Запишется расходом сегодня</small></span></label>
+        <label class="src-opt"><input type="radio" name="split-src" value="savings" onchange="updateSplitPreview()"> <span><b>Из отложенных</b><small>Нужно будет вернуть со следующей выплаты</small></span></label>
+        <label class="src-opt"><input type="radio" name="split-src" value="mark" onchange="updateSplitPreview()"> <span><b>Просто отметить оплаченной</b><small>На баланс и расходы не влияет</small></span></label>
+      </div>
+      <select class="src-select" id="split-savings-src" aria-label="Из каких отложенных" hidden></select>
+    </div>
+
+    <div class="split-preview" id="split-preview"></div>
+    <div class="ops-error" id="split-error" role="alert" hidden></div>
+    <button class="modal-btn modal-btn-primary" type="button" onclick="saveSplit()">Добавить сплит</button>
+    <button class="modal-btn modal-btn-cancel" type="button" onclick="closeModal('add-split')">Отмена</button>
   </div>
 </div>
 
@@ -3148,6 +3280,7 @@
     let mExpense = 0;
     let periodIncome = 0;
     let periodExpense = 0;
+    let usedReserve = 0; // резерв этой выплаты, уже потраченный на оплаченные платежи
 
     const weekStats = weeks.map(w => ({ num: w.num, income: 0, expense: 0 }));
 
@@ -3177,8 +3310,12 @@
       if (isWithinPeriod(tDate, period)) {
         if (t.type === 'income') periodIncome += t.amount;
         else if (t.category === 'loan' || t.fromReserve) {
+          // Из отложенного раньше, из отложенного с этой выплаты и из «отложенных» (долг) —
+          // всё это не трата периода; на баланс ложится только то, что человек взял с баланса
           const savedEarlier = typeof t.savedBefore === 'number' ? t.savedBefore : t.amount; // старые записи
-          periodExpense += Math.max(0, t.amount - savedEarlier);
+          const reservedNow = Number(t.reservedNow) || 0;
+          usedReserve += reservedNow;
+          periodExpense += Math.max(0, t.amount - savedEarlier - reservedNow - (Number(t.savingsPart) || 0));
         }
         else periodExpense += t.amount;
       }
@@ -3187,14 +3324,18 @@
     // Сначала обязательные платежи: эти деньги уже заняты, их нельзя распределять по процентам.
     // Инвестиции, подушка, копилки и расходы делят только остаток дохода.
     const obligations = getObligations(startOfDay(now));
-    const obligationsReserve = getObligationsReserve(obligations, period);
+    // Долги перед «отложенными» возвращаются с выплат после той, когда их взяли
+    const debtReserve = Math.round(openDebts()
+      .filter(d => new Date(d.createdAt) < startOfDay(period.start))
+      .reduce((sum, d) => sum + d.left, 0) * 100) / 100;
+    const obligationsReserve = Math.round((getObligationsReserve(obligations, period) + usedReserve + debtReserve) * 100) / 100;
     const reserveCovered = Math.min(obligationsReserve, periodIncome);
     const reserveShortfall = Math.max(0, obligationsReserve - periodIncome); // доход ещё не покрыл резерв
     const distributableIncome = periodIncome - reserveCovered;
 
     const autoDistRowsData = buildDistRows(distributableIncome);
     if (obligationsReserve > 0) {
-      autoDistRowsData.unshift({ key: 'obligations', name: 'Обязательные платежи', icon: '🧾', pct: null, amount: reserveCovered });
+      autoDistRowsData.unshift({ key: 'obligations', name: debtReserve > 0 ? 'Обязательные и возврат в отложенные' : 'Обязательные платежи', icon: '🧾', pct: null, amount: reserveCovered });
     }
     const curWeekTotalDistributed = autoDistRowsData.reduce((sum, r) => sum + r.amount, 0);
 
@@ -3235,7 +3376,7 @@
       mIncome, mExpense, mBalance: mIncome - mExpense,
       weekStats, currentWeek,
       period, periodIncome, periodExpense, periodAvailable: currentWeekAvailable,
-      carryOver, spendingShare, reserveShortfall,
+      carryOver, spendingShare, reserveShortfall, reserveCovered, debtReserve,
       currentWeekAvailable,
       curWeekIncome: periodIncome, curWeekExpense: periodExpense,
       autoDistRowsData, curWeekTotalDistributed, totalSavedAllTime,
@@ -3276,7 +3417,7 @@
       }
       if (d < from) return;
       if (t.type === 'income') income += t.amount;
-      else if (isObligation) obligationsPaid += t.amount;
+      else if (isObligation) obligationsPaid += t.amount - (Number(t.savingsPart) || 0);
       else spent += t.amount;
     });
     const inReserve = obligations.reduce((sum, o) => sum + (o.paidThisPeriod ? 0 : (o.plan.saved || 0)), 0);
@@ -3316,6 +3457,7 @@
     if (distPeriodLabel) distPeriodLabel.textContent = period.shortLabel;
 
     renderBudgetWhy();
+    renderDebtsCard();
     // Распределение показываем, только когда в периоде есть доход: «Итого 0 ₽» лишь путает
     const distCard = document.getElementById('auto-dist-card');
     if (distCard) distCard.hidden = !(globalCalc.periodIncome > 0);
@@ -3483,7 +3625,7 @@
     let totalExp = 0;
     data.transactions.forEach(t => {
       const tDate = new Date(t.date);
-      if(t.type === 'expense' && tDate.getMonth() === now.getMonth() && tDate.getFullYear() === now.getFullYear()) {
+      if(t.type === 'expense' && !t.savingsReturn && tDate.getMonth() === now.getMonth() && tDate.getFullYear() === now.getFullYear()) {
         const cid = t.category || 'other_exp';
         if(catTotals[cid] === undefined) catTotals[cid] = 0;
         catTotals[cid] += t.amount;
@@ -4043,18 +4185,7 @@
 
   // «Оплатить»: короткая анимация подтверждения, затем запись расхода
   function payObligation(btn, kind, id, n) {
-    const row = btn.closest('.ob-row');
-    if (row.classList.contains('is-paying')) return;
-    row.classList.add('is-paying');
-    btn.querySelector('.ob-btn-label').textContent = '✓ Оплачено';
-    setTimeout(() => withUndo(() => {
-      if (kind === 'loan') {
-        activeLoanId = id;
-        togglePayment(n);
-      } else {
-        payMandatory(id);
-      }
-    }), 420);
+    openPaySheet(kind, id, n);
   }
 
   // Сколько на этот платёж отложено с прошлых выплат (эти деньги уже не в бюджете периода)
@@ -4063,7 +4194,7 @@
     return o ? Math.min(o.amount, o.plan.saved) : 0;
   }
 
-  function payMandatory(id) {
+  function payMandatory(id, opts) {
     const mp = data.mandatoryPayments.find(x => x.id === id);
     if (!mp) return;
     const next = mandatoryNext(mp); // платится ближайший взнос, а не вся месячная сумма
@@ -4073,7 +4204,7 @@
     data.transactions.push({
       id: txId, type: 'expense', amount: next.amount, name: mp.name,
       category: cat.txCat, date: new Date().toISOString(), mandatoryId: mp.id, fromReserve: true,
-      savedBefore: savedBeforeFor('custom', mp.id)
+      ...payTxFields('custom', mp.id, 0, next.amount, mp.name, opts)
     });
     mp.payments.push({ due, paidAt: new Date().toISOString(), amount: next.amount, txId });
     saveSilently();
@@ -4338,7 +4469,7 @@
       return `
         <div class="loan-card ${overdue ? 'overdue' : ''}" onclick="openLoanDetail('${loan.id}')">
           <div class="loan-card-head">
-            <div class="loan-card-name">💳 ${escapeHtml(loan.name)}</div>
+            <div class="loan-card-name">${loan.kind === 'split' ? (loan.providerIcon || '🧩') + ' ' + escapeHtml(loan.provider) + ': ' : '💳 '}${escapeHtml(loan.name)}</div>
             <button class="btn-delete-all" style="font-size:11px;" onclick="event.stopPropagation(); deleteLoan('${loan.id}')">Удалить</button>
           </div>
           <div class="loan-balance">${rub(balance)}<small>остаток из ${rub(loan.principal)}</small></div>
@@ -4489,8 +4620,17 @@
     if (!loan) return;
     const today = startOfDay(new Date());
     const unpaid = unpaidPayments(loan);
-    document.getElementById('loan-detail-title').textContent = `💳 ${loan.name}`;
-    document.getElementById('loan-detail-summary').innerHTML = `
+    const isSplit = loan.kind === 'split';
+    document.getElementById('modal-loan-detail').classList.toggle('is-split', isSplit);
+    document.getElementById('loan-detail-title').textContent = isSplit ? `${loan.providerIcon || '🧩'} ${loan.provider}: ${loan.name}` : `💳 ${loan.name}`;
+    if (isSplit) {
+      document.getElementById('loan-detail-summary').innerHTML = `
+      <div class="loan-calc">
+        Осталось заплатить: <span class="big">${rub(loanBalance(loan))}</span><br>
+        Покупка ${rub(loan.principal)} · ${loan.months} ${plural(Number(loan.months), 'часть', 'части', 'частей')} ${loan.interval === '1m' ? 'раз в месяц' : 'раз в 2 недели'} · без переплаты ·
+        осталось <strong>${unpaid.length} ${plural(unpaid.length, 'платёж', 'платежа', 'платежей')}</strong>
+      </div>`;
+    } else document.getElementById('loan-detail-summary').innerHTML = `
       <div class="loan-calc">
         Остаток долга: <span class="big">${rub(loanBalance(loan))}</span><br>
         Ставка <strong>${loan.rate}%</strong> · ${loan.type === 'diff' ? 'дифференцированный' : 'аннуитетный'} ·
@@ -4512,7 +4652,7 @@
             <input type="date" class="pay-row-date" value="${p.due}" ${paid ? 'disabled' : ''} onchange="changePaymentDate(${p.n}, this.value)">
             <span class="pay-row-amount">${rub(paid ? (p.paidAmount || p.amount) : state.due)}</span>
           </div>
-          <div class="pay-row-split">Основной долг ${rub(p.principal)} · проценты ${rub(p.interest)}</div>
+          ${loan.kind === 'split' ? '' : `<div class="pay-row-split">Основной долг ${rub(p.principal)} · проценты ${rub(p.interest)}</div>`}
           ${overdueHtml}
           <div class="pay-row-bottom">
             ${paymentChip(state)}
@@ -4533,12 +4673,13 @@
     renderLoans();
   }
 
-  function togglePayment(n) {
+  function togglePayment(n, opts) {
     const loan = activeLoan();
     const p = loan && loan.schedule.find(x => x.n === n);
     if (!p) return;
 
     if (p.status === 'paid') {
+      dropDebtOfTx(p.txId);
       data.transactions = data.transactions.filter(t => t.id !== p.txId);
       Object.assign(p, { status: 'unpaid', paidAt: null, paidAmount: null, txId: null });
       showToast(`Платёж №${n} снова не погашен`);
@@ -4549,7 +4690,7 @@
       data.transactions.push({
         id: txId, type: 'expense', amount, name: `Кредит «${loan.name}» №${n}`,
         category: 'loan', date: new Date().toISOString(), loanId: loan.id,
-        savedBefore: savedBeforeFor('loan', loan.id, n)
+        ...payTxFields('loan', loan.id, n, amount, `${loan.name} №${n}`, opts)
       });
       Object.assign(p, { status: 'paid', paidAt: new Date().toISOString(), paidAmount: amount, txId });
       showToast(unpaidPayments(loan).length === 0 ? 'Кредит полностью погашен 🎉' : `Платёж №${n} погашен`);
@@ -4938,7 +5079,7 @@
     let total = 0;
     data.transactions.forEach(t => {
       const d = new Date(t.date);
-      if (t.type === 'expense' && d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear()) {
+      if (t.type === 'expense' && !t.savingsReturn && d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear()) {
         byCat[t.category || 'other_exp'] = (byCat[t.category || 'other_exp'] || 0) + t.amount;
         total += t.amount;
       }
@@ -5619,6 +5760,308 @@
   document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('cat-new-name').addEventListener('input', onNewCatNameInput);
   });
+
+  // ===== ОТЛОЖЕННЫЕ: ВЗЯТЬ ВЗАЙМЫ И ВЕРНУТЬ =====
+  // Деньги можно взять из любой отложенной статьи или копилки. Это долг перед «отложенными»:
+  // со следующей выплаты сумма откладывается в первую очередь (как обязательный платёж),
+  // а на Главной горит красная карточка, пока человек не нажмёт «Вернул».
+  function savingsSources() {
+    const list = distBuckets().filter(b => b.id !== SPENDING_BUCKET)
+      .map(b => ({ key: 'bucket:' + b.id, label: b.name, icon: b.icon }));
+    (data.goals || []).forEach(g => list.push({ key: 'goal:' + g.id, label: g.name, icon: '⏳', balance: Number(g.current) || 0 }));
+    return list;
+  }
+
+  function fillSavingsSelect(id) {
+    const sel = document.getElementById(id);
+    sel.innerHTML = '';
+    savingsSources().forEach(s => {
+      const o = document.createElement('option');
+      o.value = s.key;
+      o.textContent = `${s.icon} ${s.label}${typeof s.balance === 'number' ? ` · ${rub(s.balance)}` : ''}`;
+      sel.appendChild(o);
+    });
+  }
+
+  function savingsLabel(key) {
+    const s = savingsSources().find(x => x.key === key);
+    return s ? s.label : 'отложенные';
+  }
+
+  function borrowFromSavings(key, amount, reason) {
+    amount = Math.round(amount * 100) / 100;
+    if (!(amount > 0)) return null;
+    if (key.startsWith('goal:')) {
+      const g = data.goals.find(x => x.id === key.slice(5));
+      if (g) g.current = Math.max(0, Math.round(((Number(g.current) || 0) - amount) * 100) / 100);
+    }
+    if (!data.savingsDebts) data.savingsDebts = [];
+    const debt = { id: 'debt-' + Date.now(), source: key, label: savingsLabel(key), reason, amount, left: amount, createdAt: new Date().toISOString() };
+    data.savingsDebts.push(debt);
+    return debt;
+  }
+
+  function openDebts() {
+    return (data.savingsDebts || []).filter(d => d.left > 0);
+  }
+
+  function renderDebtsCard() {
+    const card = document.getElementById('debts-card');
+    if (!card) return;
+    const debts = openDebts();
+    card.hidden = !debts.length;
+    if (!debts.length) return;
+    const period = globalCalc.period || getBudgetPeriod();
+    const total = debts.reduce((s, d) => s + d.left, 0);
+    document.getElementById('debts-total').textContent = rub(total);
+    document.getElementById('debts-list').innerHTML = debts.map(d => {
+      const reserved = new Date(d.createdAt) < startOfDay(period.start);
+      const when = reserved
+        ? 'Отложено с этой выплаты — переведите и нажмите «Вернул»'
+        : `Вернуть с выплаты ${formatShortDate(period.nextPayout || period.end)}`;
+      return `
+        <div class="debt-row">
+          <div class="debt-text">
+            <b>${escapeHtml(d.label)} · ${rub(d.left)}</b>
+            <small>${d.reason ? escapeHtml(d.reason) + ' · ' : ''}${when}</small>
+          </div>
+          <button class="ob-btn ob-btn-ghost" type="button" onclick="returnDebt('${d.id}')">Вернул</button>
+        </div>`;
+    }).join('');
+  }
+
+  // Возврат записывается как обязательный платёж: с той доли, что уже отложена с выплаты,
+  // баланс на траты не меняется; если отложено меньше — остаток берётся с баланса
+  function returnDebt(id) {
+    const d = (data.savingsDebts || []).find(x => x.id === id);
+    if (!d || !(d.left > 0)) return;
+    withUndo(() => {
+      const period = globalCalc.period || getBudgetPeriod();
+      const reserved = new Date(d.createdAt) < startOfDay(period.start);
+      const cover = globalCalc.obligationsReserve > 0 ? Math.min(1, (globalCalc.reserveCovered || 0) / globalCalc.obligationsReserve) : 0;
+      const amount = d.left;
+      data.transactions.push({
+        id: 'tx-' + Date.now() + '-' + Math.round(Math.random() * 1000),
+        type: 'expense', amount, name: `Возврат в «${d.label}»`, category: 'savings_return',
+        date: new Date().toISOString(), fromReserve: true, savingsReturn: true, debtId: d.id,
+        savedBefore: 0, reservedNow: reserved ? Math.round(amount * cover * 100) / 100 : 0
+      });
+      if (d.source.startsWith('goal:')) {
+        const g = data.goals.find(x => x.id === d.source.slice(5));
+        if (g) g.current = Math.round(((Number(g.current) || 0) + amount) * 100) / 100;
+      }
+      d.left = 0;
+      d.returnedAt = new Date().toISOString();
+      saveSilently();
+      recalculateEverything();
+      showToast(`Вернули ${rub(amount)} в «${d.label}»`);
+    });
+  }
+
+  // ===== ОПЛАТА ОБЯЗАТЕЛЬНОГО ПЛАТЕЖА: ОТКУДА ДЕНЬГИ =====
+  // Сначала — отложенное с прошлых выплат и с этой; если не хватает — человек выбирает:
+  // с баланса на траты или из отложенных (тогда это долг, который вернётся со следующей выплаты)
+  function payParts(kind, id, n, amount) {
+    const o = (globalCalc.obligations || []).find(x => x.kind === kind && x.id === id && (kind !== 'loan' || x.n === n));
+    if (!o) return { savedBefore: 0, reservedNow: 0, shortfall: amount };
+    const savedBefore = Math.min(amount, Number(o.plan.saved) || 0);
+    const cover = globalCalc.obligationsReserve > 0 ? Math.min(1, (globalCalc.reserveCovered || 0) / globalCalc.obligationsReserve) : 0;
+    const reservedNow = Math.min(amount - savedBefore, Math.round((Number(o.plan.share) || 0) * cover * 100) / 100);
+    const shortfall = Math.max(0, Math.round((amount - savedBefore - reservedNow) * 100) / 100);
+    return { savedBefore, reservedNow, shortfall };
+  }
+
+  let payDraft = null;
+
+  function openPaySheet(kind, id, n) {
+    const o = (globalCalc.obligations || []).find(x => x.kind === kind && x.id === id && (kind !== 'loan' || x.n === n));
+    if (!o) return;
+    const amount = Math.round(Number(o.amount) * 100) / 100;
+    const parts = payParts(kind, id, n, amount);
+    payDraft = { kind, id, n, amount, parts, name: o.name };
+    document.getElementById('pay-title').textContent = o.name;
+    document.getElementById('pay-amount').textContent = rub(amount);
+    const rows = [];
+    if (parts.savedBefore > 0) rows.push(['Отложено с прошлых выплат', parts.savedBefore]);
+    if (parts.reservedNow > 0) rows.push(['Отложено с этой выплаты', parts.reservedNow]);
+    if (parts.shortfall > 0) rows.push(['Не хватает', parts.shortfall, true]);
+    document.getElementById('pay-breakdown').innerHTML = rows.map(([l, v, warn]) =>
+      `<div class="why-row ${warn ? 'is-warn' : ''}"><span>${l}</span><b>${rub(v)}</b></div>`).join('') ||
+      '<div class="why-row"><span>Отложено полностью</span><b>✓</b></div>';
+    const choice = document.getElementById('pay-choice');
+    choice.hidden = !(parts.shortfall > 0);
+    document.getElementById('pay-short').textContent = rub(parts.shortfall);
+    document.querySelector('input[name="pay-src"][value="balance"]').checked = true;
+    fillSavingsSelect('pay-savings-src');
+    document.getElementById('pay-savings-src').hidden = true;
+    document.getElementById('pay-confirm').textContent = parts.shortfall > 0 ? `Оплатить ${rub(amount)}` : 'Оплатить из отложенного';
+    openModal('pay');
+  }
+
+  function confirmPay() {
+    const d = payDraft;
+    if (!d) return;
+    const src = (document.querySelector('input[name="pay-src"]:checked') || {}).value || 'balance';
+    const opts = { savingsKey: d.parts.shortfall > 0 && src === 'savings' ? document.getElementById('pay-savings-src').value : null };
+    closeModal('pay');
+    payDraft = null;
+    withUndo(() => {
+      if (d.kind === 'loan') { activeLoanId = d.id; togglePayment(d.n, opts); }
+      else payMandatory(d.id, opts);
+    });
+  }
+
+  // Поля оплаты для записи расхода: что из резерва, что из отложенных
+  function payTxFields(kind, id, n, amount, label, opts) {
+    const parts = payParts(kind, id, n, amount);
+    const fields = { savedBefore: parts.savedBefore, reservedNow: parts.reservedNow };
+    if (opts && opts.savingsKey && parts.shortfall > 0) {
+      const debt = borrowFromSavings(opts.savingsKey, parts.shortfall, label);
+      if (debt) Object.assign(fields, { savingsPart: parts.shortfall, debtId: debt.id });
+    }
+    return fields;
+  }
+
+  // ===== СПЛИТ / РАССРОЧКА =====
+  const SPLIT_PRESETS = {
+    yandex:  { name: 'Яндекс Сплит', icon: '🟡', parts: 4, interval: '2w', firstPaid: true,
+               hint: 'Обычно 4 части раз в 2 недели, первая — при покупке. Бывает и на 2, 4 или 6 месяцев — тогда выберите «Раз в месяц».' },
+    dolyami: { name: 'Долями', icon: '🟢', parts: 4, interval: '2w', firstPaid: true,
+               hint: '4 части по 25% раз в 2 недели, первая списывается при покупке.' },
+    ozon:    { name: 'Ozon Рассрочка', icon: '🔵', parts: 6, interval: '1m', firstPaid: false,
+               hint: 'Платежи раз в месяц. Если есть комиссия — укажите сумму вместе с ней.' },
+    other:   { name: 'Сплит', icon: '🧩', parts: 4, interval: '2w', firstPaid: true, hint: 'Укажите условия вашей рассрочки.' }
+  };
+  let splitPreset = 'yandex';
+
+  function openAddSplit() {
+    document.getElementById('split-name').value = '';
+    document.getElementById('split-sum').value = '';
+    document.getElementById('split-start').value = isoDate(new Date());
+    fillSavingsSelect('split-savings-src');
+    document.querySelector('input[name="split-src"][value="balance"]').checked = true;
+    showFieldError('split-error', '');
+    pickSplitPreset('yandex');
+    openModal('add-split');
+  }
+
+  function pickSplitPreset(key) {
+    splitPreset = key;
+    const p = SPLIT_PRESETS[key];
+    document.querySelectorAll('.split-preset').forEach(b => {
+      b.classList.toggle('active', b.dataset.p === key);
+      b.setAttribute('aria-checked', b.dataset.p === key ? 'true' : 'false');
+    });
+    document.getElementById('split-parts').value = p.parts;
+    document.getElementById('split-interval').value = p.interval;
+    document.getElementById('split-first-paid').checked = p.firstPaid;
+    // Если при покупке ничего не платят (Ozon), первая часть — через один интервал
+    document.getElementById('split-start').value = isoDate(p.firstPaid ? new Date() : addSplitStep(new Date(), p.interval, 1));
+    document.getElementById('split-preset-hint').textContent = p.hint;
+    updateSplitPreview();
+  }
+
+  function addSplitStep(date, interval, k) {
+    const d = new Date(date);
+    if (interval === '2w') d.setDate(d.getDate() + 14 * k);
+    else {
+      const day = d.getDate();
+      d.setDate(1);
+      d.setMonth(d.getMonth() + k);
+      d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
+    }
+    return d;
+  }
+
+  function readSplitForm() {
+    const sum = parseFloat(String(document.getElementById('split-sum').value).replace(',', '.'));
+    const parts = parseInt(document.getElementById('split-parts').value, 10);
+    const interval = document.getElementById('split-interval').value;
+    const start = parseIso(document.getElementById('split-start').value || isoDate(new Date()));
+    const firstPaid = document.getElementById('split-first-paid').checked;
+    const src = (document.querySelector('input[name="split-src"]:checked') || {}).value || 'balance';
+    const valid = sum > 0 && parts >= 2 && parts <= 24;
+    const per = valid ? Math.floor(sum / parts * 100) / 100 : 0;
+    const schedule = valid ? Array.from({ length: parts }, (_, i) => {
+      const amount = i === parts - 1 ? Math.round((sum - per * (parts - 1)) * 100) / 100 : per;
+      return { n: i + 1, due: isoDate(addSplitStep(start, interval, i)), amount: String(amount), principal: String(amount), interest: '0' };
+    }) : [];
+    return { sum, parts, interval, start, firstPaid, src, valid, schedule, name: document.getElementById('split-name').value.trim() };
+  }
+
+  function updateSplitPreview() {
+    const f = readSplitForm();
+    document.getElementById('split-first-src').hidden = !f.firstPaid;
+    document.getElementById('split-savings-src').hidden = !(f.firstPaid && f.src === 'savings');
+    const box = document.getElementById('split-preview');
+    if (!f.valid) { box.innerHTML = '<span class="dim">Введите сумму и число частей — здесь появится график.</span>'; return; }
+    box.innerHTML = `<div class="split-head">${f.parts} ${plural(f.parts, 'часть', 'части', 'частей')} по ${rub(f.schedule[0].amount)} · без переплаты</div>` +
+      f.schedule.map((p, i) => `
+        <div class="split-row ${i === 0 && f.firstPaid ? 'is-paid' : ''}">
+          <span>№${p.n} · ${formatShortDate(parseIso(p.due))}</span>
+          <b>${rub(p.amount)}</b>
+          <small>${i === 0 && f.firstPaid ? 'оплачена' : 'в обязательные'}</small>
+        </div>`).join('');
+  }
+
+  function saveSplit() {
+    const f = readSplitForm();
+    if (!f.valid) { showFieldError('split-error', 'Укажите сумму и от 2 до 24 частей'); return; }
+    const preset = SPLIT_PRESETS[splitPreset];
+    const loan = {
+      id: 'loan-' + Date.now(), kind: 'split', provider: preset.name, providerIcon: preset.icon,
+      name: f.name || preset.name, principal: String(f.sum), rate: '0', months: f.parts,
+      issueDate: isoDate(f.start), payDay: f.start.getDate(), type: 'split', penaltyRate: '0', interval: f.interval,
+      schedule: f.schedule.map(p => ({ ...p, status: 'unpaid', paidAt: null, paidAmount: null, txId: null })),
+      prepayments: []
+    };
+    withUndo(() => {
+      data.loans.push(loan);
+      if (f.firstPaid) {
+        const first = loan.schedule[0];
+        const amount = Number(first.amount);
+        Object.assign(first, { status: 'paid', paidAt: new Date().toISOString(), paidAmount: amount });
+        if (f.src === 'mark') {
+          first.outside = true;
+        } else {
+          const label = `${loan.provider}: ${loan.name} №1`;
+          const tx = {
+            id: 'tx-' + Date.now() + '-' + Math.round(Math.random() * 1000), type: 'expense', amount,
+            name: label, category: 'loan', date: new Date().toISOString(), loanId: loan.id, savedBefore: 0, reservedNow: 0
+          };
+          if (f.src === 'savings') {
+            const debt = borrowFromSavings(document.getElementById('split-savings-src').value, amount, label);
+            if (debt) Object.assign(tx, { savingsPart: amount, debtId: debt.id });
+          }
+          data.transactions.push(tx);
+          first.txId = tx.id;
+        }
+      }
+      saveSilently();
+      closeModal('add-split');
+      recalculateEverything();
+      updateGoalsPage();
+      showToast(`${loan.provider} добавлен: ${loan.schedule.filter(p => p.status !== 'paid').length} ${plural(loan.schedule.filter(p => p.status !== 'paid').length, 'платёж', 'платежа', 'платежей')} в обязательных`);
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('input[name="pay-src"]').forEach(r => r.addEventListener('change', () => {
+      document.getElementById('pay-savings-src').hidden = r.value !== 'savings' || !r.checked;
+    }));
+  });
+
+  function dropDebtOfTx(txId) {
+    const tx = data.transactions.find(t => t.id === txId);
+    if (!tx || !tx.debtId) return;
+    const d = (data.savingsDebts || []).find(x => x.id === tx.debtId);
+    if (!d) return;
+    if (d.source.startsWith('goal:')) {
+      const g = data.goals.find(x => x.id === d.source.slice(5));
+      if (g) g.current = Math.round(((Number(g.current) || 0) + d.left) * 100) / 100;
+    }
+    data.savingsDebts = data.savingsDebts.filter(x => x.id !== d.id);
+  }
 
   // Шторка уезжает вниз за 220 мс (быстрее, чем выезжает), потом окно скрывается
   const MODAL_EXIT_MS = 220;

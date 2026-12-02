@@ -1833,6 +1833,91 @@
     .prepay-confirm{margin-top:12px;padding:12px 14px;border-radius:14px;background:var(--surface-2);border:1px solid var(--line-strong);line-height:1.5;}
     .prepay-confirm p{margin:0 0 10px;}
 
+    /* ===== Графики: доходы/траты по месяцам, темп трат ===== */
+    /* Доходы — синий, траты — оранжевый (проверено валидатором на #111A30: CVD ΔE 26.8, контраст ≥3:1) */
+    :root{--series-income:#3987E5;--series-spend:#D95926;--series-prev:#5A6785;--good:#34D399;--bad:#F87171;--grid:#1E2A44;}
+    .mnav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 16px 12px;}
+    .mnav-btn{width:44px;height:44px;border-radius:14px;border:1px solid var(--line);background:var(--surface);color:var(--text);display:flex;align-items:center;justify-content:center;cursor:pointer;}
+    .mnav-btn:disabled{opacity:.35;cursor:default;}
+    .mnav-btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;}
+    .mnav-title{flex:1;text-align:center;font-size:17px;font-weight:700;color:var(--text);}
+    .mnav-title small{display:block;font-size:12.5px;font-weight:500;color:var(--text-soft);margin-top:2px;}
+
+    .verdict{display:inline-flex;align-items:center;gap:6px;margin-top:10px;padding:6px 10px;border-radius:10px;font-size:13px;font-weight:600;line-height:1.35;background:rgba(8,13,28,.28);color:#fff;text-align:left;}
+    .verdict svg{width:16px;height:16px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;}
+    .verdict.good svg{color:#9DFFD3;} .verdict.bad svg{color:#FFC2CC;}
+    .month-big-card .month-stat-grid{grid-template-columns:repeat(3,1fr);}
+
+    .viz-card{margin:0 16px 14px;padding:16px 14px 12px;border-radius:var(--radius);background:var(--surface);border:1px solid var(--line);position:relative;}
+    .viz-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:6px;}
+    .viz-head h3{margin:0;font-size:15px;font-weight:700;color:var(--text);}
+    .viz-sub{margin:2px 0 0;font-size:12.5px;line-height:1.4;color:var(--text-soft);}
+    .viz-legend{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;font-size:12px;color:var(--text-soft);white-space:nowrap;}
+    .viz-legend span{display:inline-flex;align-items:center;gap:5px;}
+    .viz-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;}
+    .viz-legend i.line{height:2px;width:14px;border-radius:1px;}
+    .viz-plot{position:relative;}
+    .viz-plot svg{display:block;width:100%;height:auto;overflow:visible;touch-action:pan-y;}
+    .viz-axis text{fill:var(--text-dim);font-size:11px;font-variant-numeric:tabular-nums;}
+    .viz-grid line{stroke:var(--grid);stroke-width:1;}
+    .viz-base{stroke:#2A3654;stroke-width:1;}
+    .viz-bar{transform-box:fill-box;transform-origin:50% 100%;animation:viz-grow 720ms var(--ease-out-strong) both;animation-delay:calc(var(--i, 0) * 45ms);}
+    .viz-col{cursor:pointer;}
+    .viz-col .viz-hit{fill:transparent;}
+    .viz-col.dim .viz-bar{opacity:.38;}
+    .viz-col:focus-visible{outline:none;}
+    .viz-col:focus-visible .viz-hit{stroke:var(--accent-2);stroke-width:1.5;}
+    .viz-sel{fill:rgba(91,155,255,.08);}
+    .viz-line{fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1;animation:viz-draw 1100ms var(--ease-out-strong) 120ms forwards;}
+    .viz-area{opacity:0;animation:viz-fade 600ms ease-out 500ms forwards;}
+    .viz-dot{stroke:var(--surface);stroke-width:2;opacity:0;animation:viz-fade 300ms ease-out 1000ms forwards;}
+    .viz-end{fill:var(--text);font-size:11.5px;font-weight:700;opacity:0;animation:viz-fade 300ms ease-out 1050ms forwards;}
+    .viz-end.muted{fill:var(--text-soft);font-weight:600;}
+    .viz-cross{stroke:#3A4766;stroke-width:1;}
+    @keyframes viz-grow{from{transform:scaleY(0);}}
+    @keyframes viz-draw{to{stroke-dashoffset:0;}}
+    @keyframes viz-fade{to{opacity:1;}}
+    .viz-tip{position:absolute;z-index:3;pointer-events:none;min-width:150px;padding:8px 10px;border-radius:12px;background:#0B1224;border:1px solid var(--line-strong);box-shadow:0 10px 24px -12px rgba(0,0,0,.8);font-size:12.5px;line-height:1.5;color:var(--text-soft);}
+    .viz-tip[hidden]{display:none;}
+    .viz-tip b{display:block;color:var(--text);font-size:13px;margin-bottom:2px;}
+    .viz-tip .row{display:flex;justify-content:space-between;gap:12px;}
+    .viz-tip .row span:last-child{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums;}
+    .viz-tip i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px;vertical-align:1px;}
+    .viz-empty{padding:22px 4px;text-align:center;font-size:13px;color:var(--text-soft);}
+    .viz-table{margin-top:6px;}
+    .viz-table summary{display:inline-flex;min-height:32px;align-items:center;font-size:12.5px;font-weight:600;color:var(--text-soft);cursor:pointer;list-style:none;}
+    .viz-table summary::-webkit-details-marker{display:none;}
+    .viz-table table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:4px;}
+    .viz-table th,.viz-table td{padding:5px 4px;text-align:right;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;color:var(--text-soft);}
+    .viz-table th:first-child,.viz-table td:first-child{text-align:left;}
+    .viz-table th{color:var(--text-dim);font-weight:600;}
+
+    /* Счёт суммы при появлении и рост полос категорий */
+    .cat-share i{animation:cat-grow 700ms var(--ease-out-strong) both;animation-delay:calc(var(--i, 0) * 50ms);}
+    @keyframes cat-grow{from{transform:scaleX(0);}}
+    .cat-delta{flex-basis:100%;margin-top:-4px;display:flex;align-items:center;gap:4px;font-size:12px;color:var(--text-soft);}
+    .cat-delta svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;}
+    .cat-delta.up svg{color:var(--bad);} .cat-delta.down svg{color:var(--good);}
+    .an-total{margin:0 0 10px;padding:0 2px;}
+    .an-total .v{font-size:26px;font-weight:700;letter-spacing:-.02em;color:var(--text);}
+    .an-total .l{font-size:12.5px;color:var(--text-soft);}
+
+    /* Главная: итог закрытого месяца (первая неделя нового месяца) */
+    .month-closed{display:flex;align-items:center;gap:12px;width:calc(100% - 32px);margin:0 16px 14px;padding:14px;border-radius:var(--radius);border:1px solid var(--line);background:var(--surface);color:var(--text);font:inherit;text-align:left;cursor:pointer;}
+    .month-closed[hidden]{display:none;}
+    .month-closed .mc-ic{width:40px;height:40px;flex-shrink:0;border-radius:12px;display:flex;align-items:center;justify-content:center;background:var(--accent-soft);color:var(--accent-2);}
+    .month-closed.good .mc-ic{background:rgba(52,211,153,.14);color:var(--good);}
+    .month-closed.bad .mc-ic{background:rgba(248,113,113,.14);color:var(--bad);}
+    .month-closed svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;}
+    .month-closed .mc-text{flex:1;min-width:0;}
+    .month-closed b{display:block;font-size:14.5px;}
+    .month-closed small{display:block;margin-top:2px;font-size:12.5px;line-height:1.4;color:var(--text-soft);}
+    .month-closed .mc-go{width:18px;height:18px;color:var(--text-dim);}
+
+    @media (prefers-reduced-motion: reduce){
+      .viz-bar,.viz-line,.viz-area,.viz-dot,.viz-end,.cat-share i{animation:none !important;opacity:1;stroke-dashoffset:0;}
+    }
+
     /* ----- Шапка листа: заголовок слева, «Готово» справа ----- */
     .sheet-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;}
     .sheet-head .modal-title{margin:0;text-align:left;}
@@ -2222,6 +2307,8 @@
     <button class="qa-btn qa-receipt" onclick="startReceiptScan()" aria-label="Сканировать чек"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg>Чек</button>
   </div>
 
+  <button type="button" class="month-closed" id="month-closed-card" onclick="openClosedMonth()" hidden></button>
+
   <div class="card daily-limit-card" onclick="openModal('daily-settings')">
     <div class="daily-limit-header">
       <span class="title">ДНЕВНОЙ ЛИМИТ</span>
@@ -2322,35 +2409,73 @@
 <div id="page-month" class="page">
   <div class="month-header">
     <h2>Обзор месяца</h2>
-    <p id="month-page-dates">Текущий календарный месяц</p>
+    <p>Итог, сравнение с прошлым месяцем и темп трат</p>
+  </div>
+  <div class="mnav" role="group" aria-label="Выбор месяца">
+    <button type="button" class="mnav-btn" data-mnav="-1" onclick="shiftViewMonth(-1)" aria-label="Предыдущий месяц"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <div class="mnav-title" id="month-page-dates" aria-live="polite">Месяц</div>
+    <button type="button" class="mnav-btn" data-mnav="1" onclick="shiftViewMonth(1)" aria-label="Следующий месяц"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
   </div>
   <div class="month-big-card">
-    <div class="month-big-label">Общий баланс месяца</div>
+    <div class="month-big-label" id="month-big-label">Остаток месяца</div>
     <div class="month-big-balance" id="month-big-balance">0 ₽</div>
+    <div class="verdict" id="month-verdict" hidden></div>
     <div class="month-stat-grid">
       <div class="month-stat-item">
         <div class="ms-val green" id="month-grid-income">0 ₽</div>
-        <div class="ms-lbl">Всего доходов</div>
+        <div class="ms-lbl">Доходы</div>
       </div>
       <div class="month-stat-item">
         <div class="ms-val red" id="month-grid-expense">0 ₽</div>
-        <div class="ms-lbl">Всего расходов</div>
+        <div class="ms-lbl">Траты</div>
+      </div>
+      <div class="month-stat-item">
+        <div class="ms-val" id="month-grid-saved">0 ₽</div>
+        <div class="ms-lbl">В копилки</div>
       </div>
     </div>
   </div>
-  <div class="section-title">Распределение по неделям</div>
+
+  <section class="viz-card" aria-labelledby="mbars-title">
+    <div class="viz-head">
+      <div>
+        <h3 id="mbars-title">Доходы и траты по месяцам</h3>
+        <p class="viz-sub">Нажмите на месяц, чтобы открыть его</p>
+      </div>
+      <div class="viz-legend" aria-hidden="true"><span><i style="background:var(--series-income)"></i>Доходы</span><span><i style="background:var(--series-spend)"></i>Траты</span></div>
+    </div>
+    <div class="viz-plot" id="month-bars"></div>
+    <details class="viz-table"><summary>Показать таблицей</summary><div id="month-bars-table"></div></details>
+  </section>
+
+  <section class="viz-card" aria-labelledby="mpace-title">
+    <div class="viz-head">
+      <div>
+        <h3 id="mpace-title">Темп трат</h3>
+        <p class="viz-sub" id="mpace-sub">Сколько потрачено к каждому дню месяца</p>
+      </div>
+      <div class="viz-legend" aria-hidden="true" id="mpace-legend"></div>
+    </div>
+    <div class="viz-plot" id="month-pace"></div>
+    <details class="viz-table"><summary>Показать таблицей</summary><div id="month-pace-table"></div></details>
+  </section>
+
+  <div class="section-title">По неделям</div>
   <div style="padding: 0 16px;" id="month-weeks-list"></div>
 </div>
 
 <div id="page-analytics" class="page">
   <div class="analytics-header">
     <h2>Аналитика расходов</h2>
-    <p>Пропорции ваших трат по категориям</p>
+    <p>На что уходят деньги и что изменилось к прошлому месяцу</p>
+  </div>
+  <div class="mnav" role="group" aria-label="Выбор месяца">
+    <button type="button" class="mnav-btn" data-mnav="-1" onclick="shiftViewMonth(-1)" aria-label="Предыдущий месяц"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <div class="mnav-title" id="analytics-month-title" aria-live="polite">Месяц</div>
+    <button type="button" class="mnav-btn" data-mnav="1" onclick="shiftViewMonth(1)" aria-label="Следующий месяц"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
   </div>
   <div class="card">
-    <div class="forecast-tabs">
-      <button class="forecast-tab active">Категории</button>
-    </div>
+    <div class="an-total" id="analytics-total"></div>
     <div id="analytics-cats-list"></div>
   </div>
 </div>
@@ -3180,10 +3305,10 @@
   function getDaysInMonth(y, m) { return new Date(y, m + 1, 0).getDate(); }
 
   // ИСПРАВЛЕННАЯ ФУНКЦИЯ: Недели рассчитываются с четверга по среду
-  function getMonthWeeksLayout() {
+  function getMonthWeeksLayout(year, month) {
     const now = new Date();
-    const y = now.getFullYear();
-    const m = now.getMonth();
+    const y = year === undefined ? now.getFullYear() : year;
+    const m = month === undefined ? now.getMonth() : month;
     const totalDays = getDaysInMonth(y, m);
 
     const weeks = [];
@@ -3500,6 +3625,7 @@
 
     renderBudgetWhy();
     renderDebtsCard();
+    renderMonthClosedCard();
     // Распределение показываем, только когда в периоде есть доход: «Итого 0 ₽» лишь путает
     const distCard = document.getElementById('auto-dist-card');
     if (distCard) distCard.hidden = !(globalCalc.periodIncome > 0);
@@ -3609,91 +3735,393 @@
     }
   }
 
-  function updateMonthPage() {
+  // ===== МЕСЯЦЫ: ИТОГИ, СРАВНЕНИЕ, ГРАФИКИ =====
+  const MONTHS_NOM = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+  const MONTHS_GEN = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+  const MONTHS_SHORT = ['янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'];
+  let viewMonthOffset = 0; // 0 — текущий месяц, −1 — прошлый; общий для «Месяца» и «Аналитики»
+
+  function monthAt(offset) {
     const now = new Date();
-    const monthsArr = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
-    document.getElementById('month-page-dates').textContent = `${monthsArr[now.getMonth()]} ${now.getFullYear()}`;
+    const d = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+    return { y: d.getFullYear(), m: d.getMonth() };
+  }
 
+  // Пополнение копилки и возврат в отложенные — это не траты, а перенос денег в сбережения
+  function isSavingTx(t) {
+    return t.savingsReturn || String(t.id).startsWith('tx-auto-g-') || /^В копилку:/.test(t.name || '');
+  }
+
+  function monthStats(y, m) {
+    const days = getDaysInMonth(y, m);
+    const s = { y, m, days, income: 0, spent: 0, saved: 0, count: 0, byCat: {}, daily: new Array(days + 1).fill(0) };
+    data.transactions.forEach(t => {
+      const d = new Date(t.date);
+      if (isNaN(d.getTime()) || d.getFullYear() !== y || d.getMonth() !== m) return;
+      const amt = Number(t.amount) || 0;
+      s.count++;
+      if (t.type === 'income') { s.income += amt; return; }
+      if (isSavingTx(t)) { s.saved += amt; return; }
+      s.spent += amt;
+      const cid = t.category || 'other_exp';
+      s.byCat[cid] = (s.byCat[cid] || 0) + amt;
+      s.daily[d.getDate()] += amt;
+    });
+    s.left = s.income - s.spent - s.saved; // осталось свободных денег
+    s.kept = s.income - s.spent;            // сохранено всего: свободные + в копилках
+    return s;
+  }
+
+  // Траты к дню N включительно (для сравнения незакрытого месяца «к этому же числу»)
+  function spentByDay(s, day) {
+    let sum = 0;
+    for (let i = 1; i <= Math.min(day, s.days); i++) sum += s.daily[i];
+    return sum;
+  }
+
+  function signedRub(n) { return (n > 0 ? '+' : n < 0 ? '−' : '') + rub(Math.abs(Math.round(n))); }
+
+  const ICON_UP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
+  const ICON_DOWN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>';
+  const ICON_EQ = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>';
+
+  /**
+   * Вывод «лучше / хуже» к прошлому месяцу. Закрытый месяц сравниваем по итогу (сколько сохранили),
+   * текущий — по тратам к этому же числу: месяц ещё идёт, итог сравнивать рано.
+   */
+  function monthVerdict(cur, prev, isCurrent) {
+    if (!prev.count) return { tone: 'none', text: `За ${MONTHS_NOM[prev.m].toLowerCase()} нет записей — сравнивать не с чем` };
+    if (isCurrent) {
+      const day = new Date().getDate();
+      const a = spentByDay(cur, day), b = spentByDay(prev, day);
+      const diff = a - b;
+      if (Math.abs(diff) < 1) return { tone: 'none', text: `К ${day} ${MONTHS_GEN[cur.m]} потрачено столько же, сколько к ${day} ${MONTHS_GEN[prev.m]}` };
+      // Стрелка — куда сдвинулись траты, цвет — хорошо это или плохо
+      return diff < 0
+        ? { tone: 'good', icon: ICON_DOWN, text: `К ${day} числу потрачено на ${rub(-diff)} меньше, чем в ${monthPrep(prev.m)}` }
+        : { tone: 'bad', icon: ICON_UP, text: `К ${day} числу потрачено на ${rub(diff)} больше, чем в ${monthPrep(prev.m)}` };
+    }
+    const diff = cur.kept - prev.kept;
+    if (Math.abs(diff) < 1) return { tone: 'none', text: `Так же, как ${MONTHS_NOM[prev.m].toLowerCase()}` };
+    return diff > 0
+      ? { tone: 'good', icon: ICON_UP, text: `Лучше, чем ${prevNameNom(prev.m)}: сохранили на ${rub(diff)} больше` }
+      : { tone: 'bad', icon: ICON_DOWN, text: `Хуже, чем ${prevNameNom(prev.m)}: сохранили на ${rub(-diff)} меньше` };
+  }
+  // «в октябре», «в мае»
+  function monthPrep(m) { return ['январе','феврале','марте','апреле','мае','июне','июле','августе','сентябре','октябре','ноябре','декабре'][m]; }
+  function prevNameNom(m) { return MONTHS_NOM[m].toLowerCase(); }
+
+  function shiftViewMonth(delta) {
+    viewMonthOffset = Math.min(0, Math.max(-23, viewMonthOffset + delta));
+    if (document.getElementById('page-analytics').classList.contains('active')) updateAnalyticsPage();
+    else updateMonthPage();
+  }
+
+  function syncMonthNav() {
+    document.querySelectorAll('.mnav-btn[data-mnav="1"]').forEach(b => { b.disabled = viewMonthOffset >= 0; });
+    // Назад — пока есть записи раньше выбранного месяца
+    const first = data.transactions.reduce((min, t) => { const d = new Date(t.date); return !isNaN(d) && (!min || d < min) ? d : min; }, null);
+    const { y, m } = monthAt(viewMonthOffset);
+    const hasEarlier = first && (first.getFullYear() < y || (first.getFullYear() === y && first.getMonth() < m));
+    document.querySelectorAll('.mnav-btn[data-mnav="-1"]').forEach(b => { b.disabled = !hasEarlier; });
+  }
+
+  // Плавный счёт числа при появлении (кроме «уменьшить движение»)
+  function countUp(el, value, format) {
+    const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    cancelAnimationFrame(el._raf);
+    if (reduce) { el.textContent = format(value); return; }
+    const start = performance.now(), dur = 700;
+    const step = now => {
+      const p = Math.min(1, (now - start) / dur);
+      const e = 1 - Math.pow(1 - p, 4);
+      el.textContent = format(value * e);
+      if (p < 1) el._raf = requestAnimationFrame(step);
+    };
+    el._raf = requestAnimationFrame(step);
+  }
+
+  function updateMonthPage() {
+    const { y, m } = monthAt(viewMonthOffset);
+    const p = monthAt(viewMonthOffset - 1);
+    const cur = monthStats(y, m), prev = monthStats(p.y, p.m);
+    const isCurrent = viewMonthOffset === 0;
+
+    document.getElementById('month-page-dates').innerHTML =
+      `${MONTHS_NOM[m]} ${y}<small>${isCurrent ? 'идёт сейчас' : 'месяц закрыт'}</small>`;
+    syncMonthNav();
+
+    document.getElementById('month-big-label').textContent = isCurrent ? 'Сохранено пока' : 'Итог месяца: сохранено';
     const balEl = document.getElementById('month-big-balance');
-    balEl.textContent = `${globalCalc.mBalance >= 0 ? '+' : ''}${globalCalc.mBalance.toLocaleString()} ₽`;
-    balEl.className = `month-big-balance ${globalCalc.mBalance >= 0 ? 'positive' : 'negative'}`;
+    balEl.className = `month-big-balance ${cur.kept >= 0 ? 'positive' : 'negative'}`;
+    countUp(balEl, cur.kept, v => signedRub(v));
 
-    document.getElementById('month-grid-income').textContent = `${globalCalc.mIncome.toLocaleString()} ₽`;
-    document.getElementById('month-grid-expense').textContent = `${globalCalc.mExpense.toLocaleString()} ₽`;
+    const v = monthVerdict(cur, prev, isCurrent);
+    const vEl = document.getElementById('month-verdict');
+    vEl.hidden = !cur.count && !prev.count;
+    vEl.className = 'verdict ' + v.tone;
+    vEl.innerHTML = (v.icon || ICON_EQ) + `<span>${v.text}</span>`;
 
+    document.getElementById('month-grid-income').textContent = rub(Math.round(cur.income));
+    document.getElementById('month-grid-expense').textContent = rub(Math.round(cur.spent));
+    document.getElementById('month-grid-saved').textContent = rub(Math.round(cur.saved));
+
+    renderMonthBars();
+    renderPaceChart(cur, prev, isCurrent);
+    renderMonthWeeks(y, m);
+  }
+
+  // Столбцы «доходы / траты» за 6 месяцев, выбранный — ярким, остальные приглушены
+  function renderMonthBars() {
+    const box = document.getElementById('month-bars');
+    const months = [];
+    for (let k = -5; k <= 0; k++) {
+      const { y, m } = monthAt(k);
+      months.push({ k, ...monthStats(y, m) });
+    }
+    if (!months.some(x => x.income || x.spent)) { box.innerHTML = '<div class="viz-empty">Пока нет записей — график появится после первых операций.</div>'; document.getElementById('month-bars-table').innerHTML = ''; return; }
+
+    const W = 340, H = 190, padL = 48, padR = 4, padT = 10, padB = 24;
+    const plotW = W - padL - padR, plotH = H - padT - padB;
+    const max = niceMax(Math.max(...months.map(x => Math.max(x.income, x.spent))));
+    const ticks = [0, max / 2, max];
+    const slot = plotW / months.length, barW = Math.min(16, (slot - 12) / 2);
+    const yOf = v => padT + plotH - (v / max) * plotH;
+
+    let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Доходы и траты за последние 6 месяцев">`;
+    svg += '<g class="viz-grid">' + ticks.slice(1).map(t => `<line x1="${padL}" x2="${W - padR}" y1="${yOf(t)}" y2="${yOf(t)}"/>`).join('') + '</g>';
+    svg += '<g class="viz-axis">' + ticks.map(t => `<text x="${padL - 6}" y="${yOf(t) + 4}" text-anchor="end">${shortRub(t)}</text>`).join('') + '</g>';
+    months.forEach((x, i) => {
+      const cx = padL + slot * i + slot / 2;
+      const sel = x.k === viewMonthOffset;
+      const bar = (v, dx, color, n) => {
+        const h = Math.max(v > 0 ? 2 : 0, (v / max) * plotH);
+        // Верх скруглён на 4px, низ прямой — столбец стоит на оси
+        const x0 = cx + dx, y0 = padT + plotH - h, r = Math.min(4, h, barW / 2);
+        const d = h <= 0 ? '' : `M${x0},${padT + plotH}V${y0 + r}Q${x0},${y0} ${x0 + r},${y0}H${x0 + barW - r}Q${x0 + barW},${y0} ${x0 + barW},${y0 + r}V${padT + plotH}Z`;
+        return d ? `<path class="viz-bar" style="--i:${n}" fill="${color}" d="${d}"/>` : '';
+      };
+      svg += `<g class="viz-col${sel ? '' : ' dim'}" tabindex="0" role="button" data-k="${x.k}" aria-label="${MONTHS_NOM[x.m]} ${x.y}: доходы ${rub(Math.round(x.income))}, траты ${rub(Math.round(x.spent))}">`;
+      if (sel) svg += `<rect class="viz-sel" x="${cx - slot / 2 + 2}" y="${padT}" width="${slot - 4}" height="${plotH}" rx="8"/>`;
+      svg += bar(x.income, -barW - 1, 'var(--series-income)', i * 2) + bar(x.spent, 1, 'var(--series-spend)', i * 2 + 1);
+      svg += `<rect class="viz-hit" x="${cx - slot / 2}" y="${padT}" width="${slot}" height="${plotH + padB}"/>`;
+      svg += `<text class="viz-axis-lbl" x="${cx}" y="${H - 6}" text-anchor="middle" fill="${sel ? 'var(--text)' : 'var(--text-dim)'}" font-size="11.5" font-weight="${sel ? 700 : 500}">${MONTHS_SHORT[x.m]}</text>`;
+      svg += '</g>';
+    });
+    svg += `<line class="viz-base" x1="${padL}" x2="${W - padR}" y1="${padT + plotH}" y2="${padT + plotH}"/></svg>`;
+    box.innerHTML = svg + '<div class="viz-tip" hidden></div>';
+
+    const tip = box.querySelector('.viz-tip');
+    box.querySelectorAll('.viz-col').forEach(g => {
+      const x = months.find(mm => mm.k === Number(g.dataset.k));
+      const show = () => {
+        tip.innerHTML = `<b>${MONTHS_NOM[x.m]} ${x.y}</b>
+          <div class="row"><span><i style="background:var(--series-income)"></i>Доходы</span><span>${rub(Math.round(x.income))}</span></div>
+          <div class="row"><span><i style="background:var(--series-spend)"></i>Траты</span><span>${rub(Math.round(x.spent))}</span></div>
+          <div class="row"><span>Сохранено</span><span>${signedRub(x.kept)}</span></div>`;
+        tip.hidden = false;
+        const bb = g.getBoundingClientRect(), pb = box.getBoundingClientRect();
+        const left = Math.min(Math.max(0, bb.left - pb.left + bb.width / 2 - tip.offsetWidth / 2), pb.width - tip.offsetWidth);
+        tip.style.left = left + 'px';
+        tip.style.top = '-6px';
+        tip.style.transform = 'translateY(-100%)';
+      };
+      const hide = () => { tip.hidden = true; };
+      g.addEventListener('pointerenter', show);
+      g.addEventListener('pointerleave', hide);
+      g.addEventListener('focus', show);
+      g.addEventListener('blur', hide);
+      const open = () => { if (x.k !== viewMonthOffset) { viewMonthOffset = x.k; updateMonthPage(); } };
+      g.addEventListener('click', open);
+      g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+    });
+
+    document.getElementById('month-bars-table').innerHTML = '<table><thead><tr><th>Месяц</th><th>Доходы</th><th>Траты</th><th>Сохранено</th></tr></thead><tbody>' +
+      months.map(x => `<tr><td>${MONTHS_SHORT[x.m]} ${x.y}</td><td>${rub(Math.round(x.income))}</td><td>${rub(Math.round(x.spent))}</td><td>${signedRub(x.kept)}</td></tr>`).join('') + '</tbody></table>';
+  }
+
+  // Накопленные траты по дням: выбранный месяц против прошлого
+  function renderPaceChart(cur, prev, isCurrent) {
+    const box = document.getElementById('month-pace');
+    const today = new Date().getDate();
+    const lastDay = isCurrent ? Math.min(today, cur.days) : cur.days;
+    document.getElementById('mpace-sub').textContent = `Сколько потрачено к каждому дню: ${MONTHS_NOM[cur.m].toLowerCase()} и ${MONTHS_NOM[prev.m].toLowerCase()}`;
+    document.getElementById('mpace-legend').innerHTML =
+      `<span><i class="line" style="background:var(--series-spend)"></i>${MONTHS_SHORT[cur.m]}</span><span><i class="line" style="background:var(--series-prev)"></i>${MONTHS_SHORT[prev.m]}</span>`;
+    if (!cur.spent && !prev.spent) { box.innerHTML = '<div class="viz-empty">В этих месяцах трат не записано.</div>'; document.getElementById('month-pace-table').innerHTML = ''; return; }
+
+    const cum = (s, upto) => { const a = [0]; let sum = 0; for (let i = 1; i <= upto; i++) { sum += s.daily[i]; a.push(sum); } return a; };
+    const a = cum(cur, lastDay), b = cum(prev, prev.days);
+    const maxDays = Math.max(cur.days, prev.days);
+    const W = 340, H = 180, padL = 48, padR = 50, padT = 10, padB = 22;
+    const plotW = W - padL - padR, plotH = H - padT - padB;
+    const max = niceMax(Math.max(a[a.length - 1], b[b.length - 1]));
+    const xOf = d => padL + ((d - 1) / (maxDays - 1)) * plotW;
+    const yOf = v => padT + plotH - (v / max) * plotH;
+    const path = arr => arr.slice(1).map((v, i) => `${i ? 'L' : 'M'}${xOf(i + 1).toFixed(1)},${yOf(v).toFixed(1)}`).join('');
+
+    let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Накопленные траты по дням">`;
+    svg += '<g class="viz-grid">' + [max / 2, max].map(t => `<line x1="${padL}" x2="${W - padR}" y1="${yOf(t)}" y2="${yOf(t)}"/>`).join('') + '</g>';
+    svg += '<g class="viz-axis">' + [0, max / 2, max].map(t => `<text x="${padL - 6}" y="${yOf(t) + 4}" text-anchor="end">${shortRub(t)}</text>`).join('') +
+      [1, 10, 20, maxDays].map(d => `<text x="${xOf(d)}" y="${H - 5}" text-anchor="middle">${d}</text>`).join('') + '</g>';
+    svg += `<line class="viz-base" x1="${padL}" x2="${W - padR}" y1="${padT + plotH}" y2="${padT + plotH}"/>`;
+    // Прошлый месяц — приглушённая линия, выбранный — оранжевая с заливкой
+    if (prev.spent) svg += `<path class="viz-line" pathLength="1" stroke="var(--series-prev)" d="${path(b)}"/>`;
+    if (cur.spent) {
+      const area = `${path(a)}L${xOf(lastDay).toFixed(1)},${padT + plotH}L${xOf(1).toFixed(1)},${padT + plotH}Z`;
+      svg += `<defs><linearGradient id="pace-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#D95926" stop-opacity=".28"/><stop offset="1" stop-color="#D95926" stop-opacity="0"/></linearGradient></defs>`;
+      svg += `<path class="viz-area" fill="url(#pace-fill)" d="${area}"/>`;
+      svg += `<path class="viz-line" pathLength="1" stroke="var(--series-spend)" d="${path(a)}"/>`;
+      svg += `<circle class="viz-dot" r="4.5" cx="${xOf(lastDay)}" cy="${yOf(a[lastDay])}" fill="var(--series-spend)"/>`;
+    }
+    // Подписи на концах линий — только итоговые значения; разводим, если сошлись
+    let yA = yOf(a[lastDay]) + 4, yB = yOf(b[prev.days]) + 4;
+    if (Math.abs(yA - yB) < 13) { if (yA <= yB) yA = yB - 13; else yB = yA - 13; }
+    if (cur.spent) svg += `<text class="viz-end" x="${xOf(lastDay) + 8}" y="${yA}">${shortRub(a[lastDay])}</text>`;
+    if (prev.spent) svg += `<text class="viz-end muted" x="${xOf(prev.days) + 8}" y="${yB}">${shortRub(b[prev.days])}</text>`;
+    svg += `<line class="viz-cross" x1="0" x2="0" y1="${padT}" y2="${padT + plotH}" visibility="hidden"/>`;
+    svg += `<rect x="${padL}" y="${padT}" width="${plotW}" height="${plotH}" fill="transparent" class="viz-hover"/></svg>`;
+    box.innerHTML = svg + '<div class="viz-tip" hidden></div>';
+
+    // Перекрестие: палец или курсор над графиком показывает обе суммы к этому дню
+    const svgEl = box.querySelector('svg'), cross = box.querySelector('.viz-cross'), tip = box.querySelector('.viz-tip');
+    const move = e => {
+      const r = svgEl.getBoundingClientRect();
+      const sx = (e.clientX - r.left) * (W / r.width);
+      const d = Math.max(1, Math.min(maxDays, Math.round(1 + ((sx - padL) / plotW) * (maxDays - 1))));
+      cross.setAttribute('x1', xOf(d)); cross.setAttribute('x2', xOf(d)); cross.setAttribute('visibility', 'visible');
+      const rows = [];
+      if (d <= lastDay && cur.spent) rows.push(`<div class="row"><span><i style="background:var(--series-spend)"></i>${MONTHS_NOM[cur.m]}</span><span>${rub(Math.round(a[d]))}</span></div>`);
+      if (d <= prev.days && prev.spent) rows.push(`<div class="row"><span><i style="background:var(--series-prev)"></i>${MONTHS_NOM[prev.m]}</span><span>${rub(Math.round(b[d]))}</span></div>`);
+      tip.innerHTML = `<b>К ${d} числу</b>${rows.join('')}`;
+      tip.hidden = false;
+      const px = (xOf(d) / W) * r.width;
+      tip.style.left = Math.min(Math.max(0, px - tip.offsetWidth / 2), r.width - tip.offsetWidth) + 'px';
+      tip.style.top = '-6px';
+      tip.style.transform = 'translateY(-100%)';
+    };
+    const hide = () => { tip.hidden = true; cross.setAttribute('visibility', 'hidden'); };
+    const hover = box.querySelector('.viz-hover');
+    hover.addEventListener('pointermove', move);
+    hover.addEventListener('pointerdown', move);
+    hover.addEventListener('pointerleave', hide);
+
+    const rowsT = [];
+    for (let d = 1; d <= maxDays; d++) {
+      if (d % 5 && d !== maxDays && d !== 1) continue;
+      rowsT.push(`<tr><td>${d}</td><td>${d <= lastDay ? rub(Math.round(a[d])) : '—'}</td><td>${d <= prev.days ? rub(Math.round(b[d])) : '—'}</td></tr>`);
+    }
+    document.getElementById('month-pace-table').innerHTML =
+      `<table><thead><tr><th>День</th><th>${MONTHS_NOM[cur.m]}</th><th>${MONTHS_NOM[prev.m]}</th></tr></thead><tbody>${rowsT.join('')}</tbody></table>`;
+  }
+
+  function renderMonthWeeks(y, m) {
     const wList = document.getElementById('month-weeks-list');
-    wList.innerHTML = '';
-
-    const layout = getMonthWeeksLayout();
-    globalCalc.weekStats.forEach(s => {
-      const l = layout.find(x => x.num === s.num);
-      const row = document.createElement('div');
-      row.className = 'week-summary-item';
-      if(s.num === globalCalc.currentWeek.num) row.style.borderLeft = '4px solid var(--orange)';
-
-      row.innerHTML = `
+    const layout = getMonthWeeksLayout(y, m);
+    const now = new Date();
+    const isCurrent = y === now.getFullYear() && m === now.getMonth();
+    const stats = layout.map(l => ({ ...l, income: 0, spent: 0 }));
+    data.transactions.forEach(t => {
+      const d = new Date(t.date);
+      if (isNaN(d) || d.getFullYear() !== y || d.getMonth() !== m || (t.type !== 'income' && isSavingTx(t))) return;
+      const w = stats.find(s => d.getDate() >= s.startDay && d.getDate() <= s.endDay);
+      if (!w) return;
+      if (t.type === 'income') w.income += Number(t.amount) || 0; else w.spent += Number(t.amount) || 0;
+    });
+    // Будущие недели текущего месяца не показываем: строка нулей ничего не говорит
+    wList.innerHTML = stats.filter(s => !isCurrent || s.startDay <= now.getDate()).map(s => {
+      const isNow = isCurrent && now.getDate() >= s.startDay && now.getDate() <= s.endDay;
+      return `<div class="week-summary-item"${isNow ? ' style="border-left:4px solid var(--orange)"' : ''}>
         <div class="ws-header">
-          <div class="ws-title">Неделя ${s.num} ${s.num === globalCalc.currentWeek.num ? '(Текущая)' : ''}</div>
-          <div class="ws-dates">${l.startDay} - ${l.endDay} число</div>
+          <div class="ws-title">Неделя ${s.num}${isNow ? ' (текущая)' : ''}</div>
+          <div class="ws-dates">${s.startDay === s.endDay ? s.startDay : s.startDay + '–' + s.endDay} ${MONTHS_GEN[m]}</div>
         </div>
         <div class="ws-stats">
-          <div class="ws-stat">
-            <div class="ws-val" style="color:var(--income)">+${s.income.toLocaleString()} ₽</div>
-            <div class="ws-lbl">Доходы</div>
-          </div>
-          <div class="ws-stat">
-            <div class="ws-val" style="color:var(--danger)">-${s.expense.toLocaleString()} ₽</div>
-            <div class="ws-lbl">Расходы</div>
-          </div>
-          <div class="ws-stat">
-            <div class="ws-val" style="color:var(--text)">${(s.income - s.expense).toLocaleString()} ₽</div>
-            <div class="ws-lbl">Баланс</div>
-          </div>
+          <div class="ws-stat"><div class="ws-val" style="color:var(--income)">${s.income ? '+' : ''}${rub(Math.round(s.income))}</div><div class="ws-lbl">Доходы</div></div>
+          <div class="ws-stat"><div class="ws-val">${s.spent ? '−' : ''}${rub(Math.round(s.spent))}</div><div class="ws-lbl">Траты</div></div>
+          <div class="ws-stat"><div class="ws-val">${signedRub(s.income - s.spent)}</div><div class="ws-lbl">Итог</div></div>
         </div>
-      `;
-      wList.appendChild(row);
-    });
+      </div>`;
+    }).join('');
+  }
+
+  // Красивая верхняя граница шкалы: 1, 2, 2.5, 5 × 10^n
+  function niceMax(v) {
+    if (!(v > 0)) return 1000;
+    const p = Math.pow(10, Math.floor(Math.log10(v)));
+    for (const k of [1, 2, 2.5, 5, 10]) if (k * p >= v) return k * p;
+    return 10 * p;
+  }
+  function shortRub(v) {
+    v = Math.round(v);
+    if (Math.abs(v) >= 1e6) return (v / 1e6).toFixed(v % 1e6 ? 1 : 0).replace('.', ',') + ' млн';
+    if (Math.abs(v) >= 1000) return (v / 1000).toFixed(v % 1000 && Math.abs(v) < 1e4 ? 1 : 0).replace('.', ',') + ' тыс';
+    return String(v);
+  }
+
+  // Главная: в первую неделю месяца — итог прошлого месяца одной строкой
+  function renderMonthClosedCard() {
+    const card = document.getElementById('month-closed-card');
+    if (!card) return;
+    const now = new Date();
+    const p = monthAt(-1), pp = monthAt(-2);
+    const last = monthStats(p.y, p.m), before = monthStats(pp.y, pp.m);
+    if (now.getDate() > 7 || !last.count) { card.hidden = true; return; }
+    const v = monthVerdict(last, before, false);
+    card.hidden = false;
+    card.className = 'month-closed ' + v.tone;
+    card.innerHTML = `<span class="mc-ic">${v.icon ? v.icon : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/></svg>'}</span>
+      <span class="mc-text"><b>${MONTHS_NOM[p.m]} закрыт: ${signedRub(last.kept)}</b><small>${v.text}</small></span>
+      <svg class="mc-go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>`;
+  }
+
+  function openClosedMonth() {
+    viewMonthOffset = -1;
+    switchPage('month');
   }
 
   function updateAnalyticsPage() {
     const box = document.getElementById('analytics-cats-list');
-    box.innerHTML = '';
+    const { y, m } = monthAt(viewMonthOffset);
+    const p = monthAt(viewMonthOffset - 1);
+    const cur = monthStats(y, m), prev = monthStats(p.y, p.m);
+    document.getElementById('analytics-month-title').innerHTML =
+      `${MONTHS_NOM[m]} ${y}<small>${viewMonthOffset === 0 ? 'идёт сейчас' : 'месяц закрыт'}</small>`;
+    syncMonthNav();
 
-    const now = new Date();
-    const catTotals = {};
-    CATS_EXPENSE.forEach(c => catTotals[c.id] = 0);
-    catTotals['other_exp'] = 0;
-
-    let totalExp = 0;
-    data.transactions.forEach(t => {
-      const tDate = new Date(t.date);
-      if(t.type === 'expense' && !t.savingsReturn && tDate.getMonth() === now.getMonth() && tDate.getFullYear() === now.getFullYear()) {
-        const cid = t.category || 'other_exp';
-        if(catTotals[cid] === undefined) catTotals[cid] = 0;
-        catTotals[cid] += t.amount;
-        totalExp += t.amount;
-      }
-    });
-
-    if(totalExp === 0) {
-      box.innerHTML = `<div class="ops-empty">Нет расходов в этом месяце для построения графиков.</div>`;
+    const totalBox = document.getElementById('analytics-total');
+    if (!cur.spent) {
+      totalBox.innerHTML = '';
+      box.innerHTML = `<div class="ops-empty">В ${monthPrep(m)} трат не записано.</div>`;
       return;
     }
+    const diffTotal = cur.spent - (viewMonthOffset === 0 ? spentByDay(prev, new Date().getDate()) : prev.spent);
+    totalBox.innerHTML = `<div class="v" id="an-total-v">${rub(Math.round(cur.spent))}</div>
+      <div class="l">траты за ${viewMonthOffset === 0 ? 'месяц пока' : 'месяц'}${prev.spent ? ` · ${diffTotal > 0 ? 'больше' : 'меньше'}, чем ${viewMonthOffset === 0 ? 'к этому числу в ' + monthPrep(p.m) : 'в ' + monthPrep(p.m)}, на ${rub(Math.abs(Math.round(diffTotal)))}` : ''}</div>`;
+    countUp(document.getElementById('an-total-v'), cur.spent, v => rub(Math.round(v)));
 
-    CATS_EXPENSE.slice().sort((a, b) => (catTotals[b.id] || 0) - (catTotals[a.id] || 0)).forEach(c => {
-      const amt = catTotals[c.id] || 0;
-      if(amt === 0) return;
-      const pct = Math.round((amt / totalExp) * 100);
-
-      const row = document.createElement('div');
-      row.className = 'month-stat-row cat-row';
-      row.innerHTML = `
-        <div class="label"><span>${c.icon}</span> ${c.name} <span class="cat-pct">${pct}%</span></div>
-        <div class="value">${amt.toLocaleString('ru-RU')} ₽</div>
-        <div class="cat-share" aria-hidden="true"><i style="transform:scaleX(${amt / totalExp})"></i></div>
-      `;
-      box.appendChild(row);
-    });
+    const known = new Set(CATS_EXPENSE.map(c => c.id));
+    const ids = Object.keys(cur.byCat).sort((a, b) => cur.byCat[b] - cur.byCat[a]);
+    box.innerHTML = ids.map((id, i) => {
+      const c = CATS_EXPENSE.find(x => x.id === id) || { icon: '📦', name: known.has(id) ? id : 'Разное' };
+      const amt = cur.byCat[id];
+      const pct = Math.round((amt / cur.spent) * 100);
+      const was = prev.byCat[id] || 0;
+      const diff = amt - was;
+      let delta = '';
+      if (prev.count && viewMonthOffset !== 0) {
+        delta = !was
+          ? `<div class="cat-delta up">${ICON_UP}<span>новая трата, в ${monthPrep(p.m)} не было</span></div>`
+          : Math.abs(diff) < 1 ? `<div class="cat-delta">${ICON_EQ}<span>как в ${monthPrep(p.m)}</span></div>`
+          : `<div class="cat-delta ${diff > 0 ? 'up' : 'down'}">${diff > 0 ? ICON_UP : ICON_DOWN}<span>${diff > 0 ? 'больше' : 'меньше'} на ${rub(Math.abs(Math.round(diff)))}, чем в ${monthPrep(p.m)}</span></div>`;
+      }
+      return `<div class="month-stat-row cat-row">
+        <div class="label"><span>${c.icon}</span> ${escapeHtml(c.name)} <span class="cat-pct">${pct}%</span></div>
+        <div class="value">${rub(Math.round(amt))}</div>
+        <div class="cat-share" aria-hidden="true"><i style="transform:scaleX(${amt / cur.spent});--i:${i}"></i></div>
+        ${delta}
+      </div>`;
+    }).join('');
   }
 
   function updateGoalsPage() {

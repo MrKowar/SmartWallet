@@ -1,15 +1,29 @@
 name = "smartwallet-license"
 main = "worker.js"
-compatibility_date = "2026-10-01"
+# Как у развёрнутой версии (wrangler versions view): деплой из этого файла не должен ничего менять
+compatibility_date = "2026-11-06"
+workers_dev = true
+# Без отдельных адресов превью для каждой версии — сервер доступен только по основному адресу
+preview_urls = false
 
 [vars]
 # Партии тестовых кодов: «буква:количество:дней». Новая партия — новая буква, например "A:100:30,B:50:14"
 BATCHES = "A:100:30"
 
-# Секрет LICENSE_PRIVATE_KEY задаётся в панели Cloudflare (Settings → Variables and Secrets),
-# в этот файл его не вписывать.
+# Секреты LICENSE_PRIVATE_KEY и FREEPAY_API_KEY задаются в панели Cloudflare
+# (Settings → Variables and Secrets) или `npx wrangler secret put`, в этот файл их не вписывать.
+# Деплой секреты не трогает.
 
-# Где хранится, какой код к какому телефону привязан
-# [[kv_namespaces]]
-# binding = "CODES_KV"
-# id = "ВСТАВЬТЕ_ID"
+# Какой код к какому телефону привязан, подписки, лимиты ИИ, пробные периоды веб-версии
+[[kv_namespaces]]
+binding = "CODES_KV"
+id = "17da7a0f0ace406c8044febbe00c9a1e"
+
+# Веб-версия для iPhone (/app/). Перед деплоем собрать: node tools/build-web.mjs
+# Файлы отдаёт только worker.js (run_worker_first): приложение — лишь по cookie сессии.
+[assets]
+directory = "../../dist/web"
+binding = "ASSETS"
+run_worker_first = true
+html_handling = "none"
+not_found_handling = "none"

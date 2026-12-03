@@ -40,6 +40,9 @@ export default {
       if (url.pathname === '/ai/task' && request.method === 'POST') return await aiTask(request, env);
       if (url.pathname === '/license' && request.method === 'POST') return await fetchLicense(request, env);
 
+      if (url.pathname === '/app') return Response.redirect(url.origin + '/app/', 301);
+      if (url.pathname.startsWith('/app/')) return await serveApp(request, env, url);
+
       const admin = url.pathname.match(/^\/a\/([A-Za-z0-9]+)(\/api|\/issue)?$/);
       if (admin) {
         const secrets = await deriveSecrets(env);
@@ -54,6 +57,161 @@ export default {
     }
   }
 };
+
+// ---------- Веб-версия для iPhone: только по ключу ----------
+//
+// Файлы сборки tools/build-web.mjs (dist/web) подключены как ASSETS и отдаются по /app/.
+// Открыто только то, что нужно для входа: экран активации, веб-мост, иконки, манифест.
+// Само приложение (index.html, сканер) — только с cookie сессии, которую выдаёт POST /app/session
+// после проверки ключа SW-… (той же подписью, что в APK), выданной подписки или пробного периода.
+
+const APP_PUBLIC = new Set(['activation.html', 'web-bridge.js', 'sw.js', 'manifest.webmanifest', 'icon.svg',
+  'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'version.txt']);
+const APP_COOKIE = 'sw_app';
+const SESSION_MAX_DAYS = 30;        // дольше не выдаём: продление — при каждом запуске приложения
+const TRIAL_DAYS = 7;
+const TRIALS_PER_IP = 3;            // новых пробных периодов с одного адреса за 30 дней
+const PUBLIC_KEY_BASE64 = 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEpOI5SupTzBC9lRoucOwYF5yzPqzHqUlLG88CvtL/4gqlweFmGe3bF1AJoPXqN1OU4hR18AxplDeGIrVdgxjTTg==';
+
+async function serveApp(request, env, url) {
+  const path = url.pathname.slice('/app/'.length);
+  if (path === 'session' && request.method === 'POST') return await appSession(request, env);
+  if (request.method !== 'GET' && request.method !== 'HEAD') return notFound();
+  if (!env.ASSETS) return notFound();
+
+  const file = path === '' ? 'index.html' : path;
+  if (APP_PUBLIC.has(file)) return assetResponse(env, url, file, 'no-cache');
+
+  const session = await readSession(request, env);
+  if (!session) {
+    const wantsPage = (request.headers.get('accept') || '').includes('text/html');
+    return wantsPage
+      ? new Response(null, { status: 302, headers: { location: '/app/activation.html', 'cache-control': 'no-store' } })
+      : new Response('Нужна активация', { status: 401, headers: { 'cache-control': 'no-store' } });
+  }
+  return assetResponse(env, url, file, 'private, no-cache');
+}
+
+async function assetResponse(env, url, file, cacheControl) {
+  const res = await env.ASSETS.fetch(new Request(url.origin + '/' + file));
+  if (!res.ok) return notFound();
+  const headers = new Headers(res.headers);
+  headers.set('cache-control', cacheControl);
+  headers.set('x-robots-tag', 'noindex, nofollow');
+  headers.set('referrer-policy', 'no-referrer');
+  return new Response(res.body, { status: 200, headers });
+}
+
+/**
+ * Выдать или продлить сессию веб-версии. Тело: {device, key?}.
+ * Пускаем, если: действующий ключ SW-… для этого кода, или подписка в KV, или пробный период (считает сервер).
+ */
+async function appSession(request, env) {
+  let body;
+  try { body = await request.json(); } catch { return json({ ok: false, message: 'Неверный запрос' }, 400); }
+  const device = String(body.device || '').toUpperCase();
+  if (!DEVICE_CODE.test(device)) return json({ ok: false, message: 'Неверный код устройства' }, 400);
+  const now = Date.now();
+  const cap = now + SESSION_MAX_DAYS * 86400000;
+  let until = 0, mode = '';
+
+  const fromKey = async key => {
+    const lic = key && await verifyLicenseKey(String(key), device);
+    if (!lic) return 0;
+    const end = lic.expiry === LIFETIME_EXPIRY ? cap : (lic.expiry + 1) * 86400000;
+    return end > now ? Math.min(end, cap) : 0;
+  };
+  until = await fromKey(body.key);
+  if (until) mode = 'key';
+  if (!until) {
+    const sub = await env.CODES_KV.get('s:' + device, 'json');
+    until = sub ? await fromKey(sub.key) : 0;
+    if (until) mode = 'subscription';
+  }
+  if (!until) {
+    const tKey = 't:' + device;
+    let first = Number(await env.CODES_KV.get(tKey)) || 0;
+    if (!first) {
+      // Новый пробный период: ограничиваем частые «переустановки» с одного адреса
+      const ip = request.headers.get('cf-connecting-ip') || 'unknown';
+      const ipKey = 'ti:' + ip;
+      const started = Number(await env.CODES_KV.get(ipKey)) || 0;
+      if (started >= TRIALS_PER_IP) return json({ ok: false, reason: 'trial_limit', message: 'Пробный период на этом подключении уже использован. Оформите подписку' }, 403);
+      first = now;
+      await env.CODES_KV.put(tKey, String(first));
+      await env.CODES_KV.put(ipKey, String(started + 1), { expirationTtl: 30 * 86400 });
+    }
+    const end = first + TRIAL_DAYS * 86400000;
+    if (end <= now) return json({ ok: false, reason: 'trial_expired', message: 'Пробный период закончился. Оформите подписку, чтобы продолжить' }, 403);
+    until = Math.min(end, cap);
+    mode = 'trial';
+  }
+
+  const secrets = await deriveSecrets(env);
+  const payload = b64url(enc.encode(JSON.stringify({ d: device, e: until })));
+  const sig = b64url(await hmac(secrets.codeKey, 'app|' + payload));
+  const maxAge = Math.max(60, Math.floor((until - now) / 1000));
+  return new Response(JSON.stringify({ ok: true, mode, until }), {
+    status: 200,
+    headers: {
+      'content-type': 'application/json; charset=utf-8',
+      'cache-control': 'no-store',
+      'set-cookie': `${APP_COOKIE}=${payload}.${sig}; Path=/app/; Max-Age=${maxAge}; Secure; HttpOnly; SameSite=Lax`
+    }
+  });
+}
+
+async function readSession(request, env) {
+  const cookie = request.headers.get('cookie') || '';
+  const m = cookie.match(new RegExp('(?:^|;\\s*)' + APP_COOKIE + '=([A-Za-z0-9_-]+)\\.([A-Za-z0-9_-]+)'));
+  if (!m) return null;
+  const secrets = await deriveSecrets(env);
+  const expected = b64url(await hmac(secrets.codeKey, 'app|' + m[1]));
+  if (!safeEqual(m[2], expected)) return null;
+  try {
+    const data = JSON.parse(new TextDecoder().decode(b64urlDecode(m[1])));
+    return data && data.e > Date.now() ? data : null;
+  } catch { return null; }
+}
+
+let publicKeyCache = null;
+/** Проверка ключа SW-… открытым ключом — как LicenseVerifier.parse в приложении. */
+async function verifyLicenseKey(key, device) {
+  const cleaned = key.replace(/\s+/g, '');
+  if (!/^SW-/i.test(cleaned)) return null;
+  let bytes;
+  try { bytes = b64urlDecode(cleaned.slice(3)); } catch { return null; }
+  if (bytes.length < 12 || bytes[0] !== 1) return null;
+  const plan = String.fromCharCode(bytes[1]);
+  if (plan !== 'L' && plan !== 'T') return null;
+  const expiry = (bytes[2] << 8) | bytes[3];
+  const raw = derToRawSig(bytes.slice(4));
+  if (!raw) return null;
+  publicKeyCache = publicKeyCache || await crypto.subtle.importKey('spki', b64urlDecode(PUBLIC_KEY_BASE64), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+  const ok = await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, publicKeyCache, raw, enc.encode(`SW1|${device}|${plan}|${expiry}`));
+  return ok ? { plan, expiry } : null;
+}
+
+function derToRawSig(der) {
+  if (der[0] !== 0x30) return null;
+  let i = (der[1] & 0x80) ? 2 + (der[1] & 0x7f) : 2;
+  const read = () => { if (der[i] !== 0x02) return null; const len = der[i + 1]; const v = der.slice(i + 2, i + 2 + len); i += 2 + len; return v; };
+  const r = read(), s = read();
+  if (!r || !s) return null;
+  const fit = v => { while (v.length > 32 && v[0] === 0) v = v.slice(1); const o = new Uint8Array(32); o.set(v, 32 - v.length); return o; };
+  const raw = new Uint8Array(64); raw.set(fit(r), 0); raw.set(fit(s), 32);
+  return raw;
+}
+
+function b64url(bytes) {
+  let bin = '';
+  bytes.forEach(b => { bin += String.fromCharCode(b); });
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function b64urlDecode(s) {
+  const t = s.replace(/-/g, '+').replace(/_/g, '/');
+  return Uint8Array.from(atob(t + '==='.slice((t.length + 3) % 4)), c => c.charCodeAt(0));
+}
 
 // ---------- Активация ----------
 

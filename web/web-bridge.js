@@ -271,6 +271,26 @@
 
   function go(page) { location.href = page; }
 
+  /**
+   * Сессия на сервере: без неё сервер не отдаёт само приложение (см. tools/license-server, /app/).
+   * Ответ: {ok:true} — пустят; {ok:false, message} — нет (пробный период закончился и т.п.).
+   * Если сервера-«привратника» нет (локальная проверка), считаем, что можно.
+   */
+  async function startSession(key) {
+    try {
+      const res = await fetch('session', {
+        method: 'POST', credentials: 'same-origin', cache: 'no-store',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ device: deviceCode, key: key || ls.get(K.key) || '' })
+      });
+      if (res.status === 404 || res.status === 405 || res.status === 501) return { ok: true, offline: true };
+      const data = await res.json().catch(() => ({}));
+      return res.ok && data.ok ? { ok: true } : { ok: false, message: data.message || 'Доступ не подтверждён' };
+    } catch (e) {
+      return { ok: true, offline: true }; // нет сети: открываем сохранённую копию, проверим при следующем запуске
+    }
+  }
+
   window.License = {
     getState: () => JSON.stringify({ deviceCode, ...status() }),
     // В Android ответ синхронный; здесь проверка подписи асинхронная — страницы ждут его через await
@@ -281,11 +301,15 @@
       }
       ls.set(K.key, String(key).replace(/\s+/g, ''));
       ls.set(K.license, JSON.stringify({ ...l, code: deviceCode }));
+      await startSession(String(key).replace(/\s+/g, ''));
       if (/activation\.html/.test(location.pathname)) setTimeout(() => go('index.html'), 900);
       return JSON.stringify({ ok: true, message: `SmartWallet активирован ${expiryText(l)}. Открываю приложение…` });
     },
-    continueTrial: () => {
+    continueTrial: async () => {
       if (status().status !== 'trial') return;
+      // Пробный период считает и сервер: новый «телефон» каждые пять минут не получится
+      const s = await startSession('');
+      if (!s.ok) { toastLite(s.message); return; }
       ls.set(K.promptDay, String(trustedToday()));
       go('index.html');
     },
@@ -375,6 +399,11 @@
     // Сохранённый ключ перепроверяем подписью при каждом запуске
     const key = ls.get(K.key);
     if (key && !(await verifyKey(key, deviceCode))) { ls.del(K.key); ls.del(K.license); }
-    if (onIndex && shouldShowActivation()) location.replace('activation.html');
+    if (onIndex && shouldShowActivation()) { location.replace('activation.html'); return; }
+    // Продлеваем сессию при каждом запуске; если сервер больше не пускает — на экран активации
+    if (onIndex) {
+      const s = await startSession('');
+      if (!s.ok) location.replace('activation.html');
+    }
   })();
 })();

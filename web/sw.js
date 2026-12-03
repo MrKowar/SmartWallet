@@ -3,7 +3,9 @@
 // BUILD подставляет tools/build-web.mjs — новая сборка получает новый кэш.
 const BUILD = '__BUILD__';
 const CACHE = 'smartwallet-' + BUILD;
-const CORE = ['./', 'index.html', 'activation.html', 'web-bridge.js', 'lib/jsQR.js', 'manifest.webmanifest', 'icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
+// Заранее — только открытые файлы. Само приложение (index.html, сканер) сервер отдаёт лишь после
+// активации, оно попадает в кэш при первом открытии.
+const CORE = ['activation.html', 'web-bridge.js', 'manifest.webmanifest', 'icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
@@ -24,7 +26,8 @@ self.addEventListener('fetch', e => {
   e.respondWith(
     fetch(req)
       .then(res => {
-        if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
+        // Перенаправление на экран активации не сохраняем под именем приложения
+        if (res.ok && !res.redirected && res.type === 'basic') { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
         return res;
       })
       .catch(() => caches.match(req, { ignoreSearch: true }).then(hit => hit || caches.match('index.html')))

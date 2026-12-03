@@ -19,6 +19,12 @@
 //   AI_DEVICE_LIMIT     — необязательно, запросов к ИИ в сутки с одного телефона (по умолчанию 30)
 //   AI_DAILY_LIMIT      — необязательно, запросов к ИИ в сутки всего, защита баланса (по умолчанию 1500)
 //   AI_TASK_LIMIT       — необязательно, служебных запросов ИИ (чек, смайл) в сутки на телефон (по умолчанию 60)
+//   SUB_PRICE           — необязательно, цена подписки за месяц в рублях (по умолчанию 200)
+//
+// Подписка (как выдача прав в X5 Planer — через главного админа):
+//  • Человек копирует код устройства, платит и присылает код. Админ в панели жмёт «Выдать подписку»:
+//    POST /a/<токен>/issue {device, months | lifetime} → сервер подписывает ключ SW-… и кладёт в KV (s:<код>).
+//  • Телефон сам забирает свой ключ: POST /license {device}. Вставлять ничего не нужно.
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const DEVICE_CODE = /^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/;
@@ -32,12 +38,15 @@ export default {
       if (url.pathname === '/redeem' && request.method === 'POST') return await redeem(request, env);
       if (url.pathname === '/ai' && request.method === 'POST') return await askAi(request, env);
       if (url.pathname === '/ai/task' && request.method === 'POST') return await aiTask(request, env);
+      if (url.pathname === '/license' && request.method === 'POST') return await fetchLicense(request, env);
 
-      const admin = url.pathname.match(/^\/a\/([A-Za-z0-9]+)(\/api)?$/);
-      if (admin && request.method === 'GET') {
+      const admin = url.pathname.match(/^\/a\/([A-Za-z0-9]+)(\/api|\/issue)?$/);
+      if (admin) {
         const secrets = await deriveSecrets(env);
         if (!safeEqual(admin[1], secrets.adminToken)) return notFound();
-        return admin[2] ? await adminApi(env, secrets) : adminPage();
+        if (admin[2] === '/issue' && request.method === 'POST') return await issueSub(request, env, secrets);
+        if (request.method === 'GET' && admin[2] !== '/issue') return admin[2] ? await adminApi(env, secrets) : adminPage();
+        return notFound();
       }
       return notFound();
     } catch (e) {
@@ -73,6 +82,70 @@ async function redeem(request, env) {
   const record = { device, key, expiry, at: new Date().toISOString(), batch: info.batch };
   await env.CODES_KV.put(kvKey, JSON.stringify(record));
   return json({ ok: true, key, expiry });
+}
+
+// ---------- Подписка ----------
+
+const LIFETIME_EXPIRY = 0xFFFF;
+
+/** Телефон спрашивает, выдана ли ему подписка. Ключ привязан к коду устройства, на другом телефоне он бесполезен. */
+async function fetchLicense(request, env) {
+  let body;
+  try { body = await request.json(); } catch { return json({ ok: false, message: 'Неверный запрос' }, 400); }
+  const device = String(body.device || '').toUpperCase();
+  if (!DEVICE_CODE.test(device)) return json({ ok: false, message: 'Неверный код устройства' }, 400);
+  const sub = await env.CODES_KV.get('s:' + device, 'json');
+  if (!sub) return json({ ok: false, message: 'Подписка пока не выдана. Если вы уже оплатили — подождите, админ скоро её включит' }, 404);
+  return json({ ok: true, key: sub.key, expiry: sub.expiry, plan: sub.plan });
+}
+
+/** Админ выдаёт или продлевает подписку. Продление считается от конца текущей, если она ещё действует. */
+async function issueSub(request, env, secrets) {
+  let body;
+  try { body = await request.json(); } catch { return json({ ok: false, message: 'Неверный запрос' }, 400); }
+  const device = normalizeDevice(String(body.device || ''));
+  if (!device) return json({ ok: false, message: 'Код устройства — 12 символов, например ABCD-EFGH-JKLM' }, 400);
+  const lifetime = body.lifetime === true;
+  const months = Math.round(Number(body.months));
+  if (!lifetime && !(months >= 1 && months <= 36)) return json({ ok: false, message: 'Срок — от 1 до 36 месяцев' }, 400);
+
+  const kvKey = 's:' + device;
+  const prev = await env.CODES_KV.get(kvKey, 'json');
+  const today = todayEpochDay();
+  let plan = 'L', expiry = LIFETIME_EXPIRY;
+  if (!lifetime) {
+    plan = 'T';
+    const from = prev && prev.plan === 'T' && prev.expiry > today ? prev.expiry : today;
+    const d = new Date(from * 86400000);
+    d.setUTCMonth(d.getUTCMonth() + months);
+    expiry = Math.floor(d.getTime() / 86400000);
+  }
+  const key = await signLicense(secrets.privateKey, device, plan, expiry);
+  const price = Number(env.SUB_PRICE || 200);
+  const entry = { at: new Date().toISOString(), months: lifetime ? 0 : months, lifetime, sum: lifetime ? null : months * price };
+  const note = String(body.note || prev?.note || '').slice(0, 60);
+  const record = { device, key, plan, expiry, note, at: entry.at, first: prev?.first || entry.at, history: [...(prev?.history || []), entry].slice(-20) };
+  await env.CODES_KV.put(kvKey, JSON.stringify(record));
+  return json({ ok: true, sub: record });
+}
+
+function normalizeDevice(raw) {
+  const s = raw.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (s.length !== 12) return null;
+  const code = s.slice(0, 4) + '-' + s.slice(4, 8) + '-' + s.slice(8);
+  return DEVICE_CODE.test(code) ? code : null;
+}
+
+async function listByPrefix(env, prefix) {
+  const out = [];
+  let cursor;
+  do {
+    const page = await env.CODES_KV.list({ prefix, cursor });
+    const values = await Promise.all(page.keys.map(k => env.CODES_KV.get(k.name, 'json')));
+    page.keys.forEach((k, i) => { if (values[i]) out.push([k.name.slice(prefix.length), values[i]]); });
+    cursor = page.list_complete ? null : page.cursor;
+  } while (cursor);
+  return out;
 }
 
 // ---------- ИИ-анализ ----------
@@ -227,16 +300,8 @@ async function aiTask(request, env) {
 // ---------- Админ-панель ----------
 
 async function adminApi(env, secrets) {
-  const used = new Map();
-  let cursor;
-  do {
-    const page = await env.CODES_KV.list({ prefix: 'r:', cursor });
-    await Promise.all(page.keys.map(async k => {
-      const v = await env.CODES_KV.get(k.name, 'json');
-      if (v) used.set(k.name.slice(2), v);
-    }));
-    cursor = page.list_complete ? null : page.cursor;
-  } while (cursor);
+  const used = new Map(await listByPrefix(env, 'r:'));
+  const subs = (await listByPrefix(env, 's:')).map(([, v]) => v).sort((a, b) => String(b.at).localeCompare(String(a.at)));
 
   const codes = [];
   for (const b of batches(env)) {
@@ -251,7 +316,7 @@ async function adminApi(env, secrets) {
   }
   // CORS нужен скрытой админке в приложении; без токена этот адрес отвечает 404
   const aiToday = Number(await env.CODES_KV.get(`ai:${new Date().toISOString().slice(0, 10)}:total`)) || 0;
-  return new Response(JSON.stringify({ today: todayEpochDay(), codes, ai: { today: aiToday, limit: Number(env.AI_DAILY_LIMIT || 1500) } }), {
+  return new Response(JSON.stringify({ today: todayEpochDay(), codes, subs, price: Number(env.SUB_PRICE || 200), ai: { today: aiToday, limit: Number(env.AI_DAILY_LIMIT || 1500) } }), {
     headers: { 'content-type': 'application/json; charset=utf-8', ...privateHeaders(), 'Access-Control-Allow-Origin': '*' }
   });
 }
@@ -400,7 +465,7 @@ const ADMIN_HTML = `<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0A1124">
-<title>SW · Коды</title>
+<title>SW · Админка</title>
 <style>
 :root{--bg:#0A1124;--card:#111C38;--line:#1E2C52;--text:#EAF0FF;--muted:#8A9AC4;--blue:#2F7BFF;--orange:#FF8A2B;--green:#2BD49A;--red:#FF5C6C;--ease:cubic-bezier(0.23,1,0.32,1)}
 *{box-sizing:border-box}
@@ -431,19 +496,48 @@ input:focus{border-color:var(--blue)}
 .copy{flex-shrink:0;border:0;background:rgba(255,138,43,.14);color:var(--orange);border-radius:10px;padding:8px 10px;font:inherit;font-size:13px;touch-action:manipulation;user-select:none;-webkit-user-select:none;transition:transform 120ms var(--ease)}
 .copy:active{transform:scale(.95)}
 .empty,.err{color:var(--muted);text-align:center;padding:30px 0}
+.issue{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:14px}
+.issue h2{font-size:16px;margin:0 0 4px}
+.issue p{margin:0 0 10px;font-size:13px;color:var(--muted)}
+.terms{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-bottom:10px}
+.term{border:1px solid var(--line);background:transparent;color:var(--text);border-radius:12px;padding:8px 2px;font:inherit;font-size:12px;line-height:1.2;touch-action:manipulation;user-select:none;-webkit-user-select:none;transition:transform 120ms var(--ease),background-color 160ms ease}
+.term small{display:block;font-size:11px;color:var(--muted)}
+.term:active{transform:scale(.97)}
+.term.on{background:rgba(47,123,255,.18);border-color:var(--blue)}
+.go{width:100%;border:0;background:var(--blue);color:#fff;border-radius:12px;padding:12px;font:inherit;font-weight:600;touch-action:manipulation;transition:transform 120ms var(--ease)}
+.go:active{transform:scale(.97)}
+.go:disabled{opacity:.6}
+.res{margin-top:10px;font-size:13px;color:var(--green);display:none}
+.res.bad{color:var(--red)}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translate(-50%,16px);opacity:0;background:#1B2A55;border:1px solid var(--line);padding:10px 16px;border-radius:12px;font-size:14px;pointer-events:none;transition:transform 220ms var(--ease),opacity 220ms var(--ease)}
 .toast.show{transform:translate(-50%,0);opacity:1}
 @media (prefers-reduced-motion:reduce){.toast{transition:opacity 150ms ease;transform:translate(-50%,0)}}
 </style></head>
 <body>
-<h1><b>SW</b> Тестовые коды</h1>
+<h1><b>SW</b> Админка</h1>
+<div class="issue">
+  <h2>Выдать подписку</h2>
+  <p id="price-note">Человек присылает код устройства из приложения. Телефон сам подхватит подписку — ключ пересылать не нужно.</p>
+  <input id="dev" placeholder="Код устройства: ABCD-EFGH-JKLM" autocomplete="off" autocapitalize="characters" spellcheck="false">
+  <input id="note" placeholder="Кто это (необязательно): Иван, Telegram @ivan" autocomplete="off" maxlength="60">
+  <div class="terms" id="terms">
+    <button class="term on" data-m="1">1 мес<small></small></button>
+    <button class="term" data-m="3">3 мес<small></small></button>
+    <button class="term" data-m="6">6 мес<small></small></button>
+    <button class="term" data-m="12">12 мес<small></small></button>
+    <button class="term" data-m="0">Навсегда<small>&nbsp;</small></button>
+  </div>
+  <button class="go" id="go">Выдать подписку</button>
+  <div class="res" id="res"></div>
+</div>
 <div class="stats">
   <div class="stat"><div id="s-all">—</div><span>всего</span></div>
   <div class="stat"><div id="s-used">—</div><span>активировано</span></div>
   <div class="stat"><div id="s-free">—</div><span>свободно</span></div>
 </div>
 <div class="tabs">
-  <button class="tab on" data-f="all">Все</button>
+  <button class="tab" data-f="subs">Подписки</button>
+  <button class="tab on" data-f="all">Все коды</button>
   <button class="tab" data-f="free">Свободные</button>
   <button class="tab" data-f="used">Активированные</button>
   <button class="tab" data-f="exp">Истёкшие</button>
@@ -457,9 +551,22 @@ const $ = id => document.getElementById(id);
 const fmt = d => { const t = new Date(d * 86400000); return t.toLocaleDateString('ru-RU', { timeZone: 'UTC' }); };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function state(c) { return !c.device ? 'free' : (c.expiry < data.today ? 'exp' : 'used'); }
+function renderSubs(q) {
+  const rows = (data.subs || []).filter(s => !q || s.device.includes(q) || String(s.note || '').toUpperCase().includes(q));
+  $('list').innerHTML = rows.length ? rows.map(s => {
+    const life = s.plan === 'L';
+    const active = life || s.expiry >= data.today;
+    const badge = life ? '<span class="badge used">навсегда</span>' : active ? '<span class="badge used">до ' + fmt(s.expiry) + '</span>' : '<span class="badge exp">истекла</span>';
+    const paid = (s.history || []).reduce((a, h) => a + (h.sum || 0), 0);
+    return '<div class="row"><div class="main"><div class="code">' + esc(s.device) + '</div><div class="meta">' + (s.note ? esc(s.note) + ' · ' : '') +
+      'выдано ' + (s.history || []).length + ' раз' + (paid ? ' · ' + paid + ' ₽' : '') + '</div></div>' + badge +
+      '<button class="copy" data-dev="' + esc(s.device) + '" data-note="' + esc(s.note || '') + '">Продлить</button></div>';
+  }).join('') : '<div class="empty">Подписок пока нет</div>';
+}
 function render() {
   if (!data) return;
   const q = $('q').value.trim().toUpperCase();
+  if (filter === 'subs') { renderSubs(q); return; }
   const used = data.codes.filter(c => c.device).length;
   $('s-all').textContent = data.codes.length;
   $('s-used').textContent = used;
@@ -491,7 +598,38 @@ document.querySelector('.tabs').addEventListener('click', e => {
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t === b));
   filter = b.dataset.f; render();
 });
+let months = 1;
+function prices() {
+  const p = data && data.price || 200;
+  document.querySelectorAll('.term').forEach(t => { const m = +t.dataset.m; if (m) t.querySelector('small').textContent = (m * p) + ' ₽'; });
+}
+$('terms').addEventListener('click', e => {
+  const b = e.target.closest('.term'); if (!b) return;
+  document.querySelectorAll('.term').forEach(t => t.classList.toggle('on', t === b));
+  months = +b.dataset.m;
+});
+$('go').addEventListener('click', async () => {
+  const res = $('res'), go = $('go');
+  const device = $('dev').value.trim();
+  if (!device) { res.className = 'res bad'; res.style.display = 'block'; res.textContent = 'Вставьте код устройства'; return; }
+  go.disabled = true;
+  try {
+    const r = await fetch(location.pathname + '/issue', { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ device, note: $('note').value.trim(), months: months || undefined, lifetime: months === 0 }) });
+    const d = await r.json();
+    res.style.display = 'block';
+    if (!d.ok) { res.className = 'res bad'; res.textContent = d.message || 'Не получилось'; return; }
+    res.className = 'res';
+    res.textContent = 'Готово: ' + d.sub.device + (d.sub.plan === 'L' ? ' — навсегда' : ' — до ' + fmt(d.sub.expiry)) + '. Телефон подхватит подписку сам при следующем запуске.';
+    $('dev').value = ''; $('note').value = '';
+    filter = 'subs'; document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.f === 'subs'));
+    load();
+  } catch (e) { res.className = 'res bad'; res.style.display = 'block'; res.textContent = 'Нет связи с сервером'; }
+  finally { go.disabled = false; }
+});
 $('list').addEventListener('click', async e => {
+  const ext = e.target.closest('[data-dev]');
+  if (ext) { $('dev').value = ext.dataset.dev; $('note').value = ext.dataset.note; window.scrollTo({ top: 0, behavior: 'smooth' }); $('dev').focus(); return; }
   const b = e.target.closest('.copy'); if (!b) return;
   try { await navigator.clipboard.writeText(b.dataset.code); toast('Код скопирован'); }
   catch { prompt('Скопируйте код', b.dataset.code); }
@@ -501,7 +639,7 @@ async function load() {
   try {
     const r = await fetch(location.pathname + '/api', { cache: 'no-store' });
     if (!r.ok) throw new Error(r.status);
-    data = await r.json(); render();
+    data = await r.json(); prices(); render();
   } catch (e) { $('list').innerHTML = '<div class="err">Не удалось загрузить список</div>'; }
 }
 load();

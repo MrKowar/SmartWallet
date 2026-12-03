@@ -140,6 +140,9 @@
     }
     .btn-ghost{background:var(--surface-2);color:var(--text-soft);border:1px solid var(--line);}
     .hidden{display:none;}
+    .price-row{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:12px;}
+    .price{font-size:14px;color:var(--text-soft);white-space:nowrap;}
+    .price b{font-size:24px;color:var(--text);font-variant-numeric:tabular-nums;}
 
     /* ===== Полировка: нативное поведение и моушен ===== */
     :root{
@@ -200,17 +203,23 @@
   </div>
 
   <div class="card">
-    <div class="label">Как получить ключ</div>
+    <div class="price-row">
+      <div class="label" style="margin:0">Подписка</div>
+      <div class="price"><b>200 ₽</b> в месяц</div>
+    </div>
     <ol class="steps">
       <li>Скопируйте код устройства <span>— кнопка 📋 выше</span></li>
-      <li>Откройте нашу группу в Telegram</li>
-      <li>Отправьте код и оплатите доступ <span>— ключ придёт в ответ</span></li>
-      <li>Вставьте ключ ниже и нажмите «Активировать»</li>
+      <li>Напишите нам в Telegram, отправьте код и оплатите</li>
+      <li>Мы включим подписку <span>— нажмите «Проверить оплату», вставлять ничего не нужно</span></li>
     </ol>
-    <button class="btn btn-orange" onclick="openBuy()">✈️ Купить в Telegram</button>
+    <button class="btn btn-orange" onclick="openBuy()">✈️ Оплатить в Telegram</button>
+    <button class="btn btn-blue" id="check-btn" onclick="checkSub(false)">Проверить оплату</button>
+    <div class="msg" id="sub-msg" role="status"></div>
   </div>
 
-  <div class="card">
+  <button class="btn btn-ghost" id="key-toggle" onclick="showKeyCard()">У меня есть ключ или тестовый код</button>
+
+  <div class="card hidden" id="key-card">
     <div class="label">Ключ активации</div>
     <textarea id="key-input" placeholder="SW-… или SWT-XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
     <button class="paste" onclick="pasteKey()">📥 Вставить из буфера</button>
@@ -253,6 +262,44 @@
     } else if (state.status === 'licensed') {
       status.className = 'status ok';
       status.textContent = 'Активировано';
+    }
+  }
+
+  function showKeyCard() {
+    document.getElementById('key-toggle').classList.add('hidden');
+    document.getElementById('key-card').classList.remove('hidden');
+    document.getElementById('key-input').focus();
+  }
+
+  function showSubMsg(text, ok) {
+    const el = document.getElementById('sub-msg');
+    el.className = 'msg ' + (ok ? 'ok' : 'err');
+    el.textContent = text;
+  }
+
+  /** Подписку выдаёт админ на сервере — телефон забирает свой ключ по коду устройства. */
+  async function checkSub(silent) {
+    const btn = document.getElementById('check-btn');
+    btn.disabled = true;
+    if (!silent) showSubMsg('Проверяю…', true);
+    try {
+      const device = JSON.parse(bridge.getState()).deviceCode;
+      const res = await fetch(LICENSE_SERVER + '/license', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ device })
+      });
+      const data = await res.json();
+      if (!data.ok || !data.key) { if (!silent) showSubMsg(data.message || 'Подписка пока не выдана', false); return; }
+      // Главный экран тоже проверяет подписку — отмечаем ключ, чтобы он не включал его второй раз
+      try { localStorage.setItem('sw_sub_key_seen', data.key); } catch (e) {}
+      const result = JSON.parse(bridge.activate(data.key));
+      if (result.ok) showSubMsg(result.message, true);
+      else if (!silent) showSubMsg('Подписка закончилась. Оплатите продление — и нажмите «Проверить оплату» ещё раз', false);
+    } catch (e) {
+      if (!silent) showSubMsg('Нет связи с сервером. Проверьте интернет и попробуйте ещё раз', false);
+    } finally {
+      btn.disabled = false;
     }
   }
 
@@ -307,6 +354,7 @@
   }
 
   render();
+  if (JSON.parse(bridge.getState()).status !== 'licensed') checkSub(true);
 </script>
 </body>
 </html>

@@ -1597,6 +1597,15 @@
   .adm-copy{flex-shrink:0;border:0;background:rgba(255,138,43,.14);color:var(--orange);border-radius:10px;padding:8px 10px;font:inherit;font-size:13px;touch-action:manipulation;user-select:none;-webkit-user-select:none;transition:transform 120ms var(--ease-out-strong);}
   .adm-copy:active{transform:scale(.95);}
   .adm-empty{color:var(--text-soft);text-align:center;padding:24px 0;font-size:14px;}
+  .adm-issue{background:var(--surface-2);border:1px solid var(--line);border-radius:16px;padding:12px;margin-bottom:12px;text-align:left;}
+  .adm-issue-title{font-weight:700;font-size:15px;color:var(--text);}
+  .adm-issue-hint{font-size:12.5px;color:var(--text-soft);margin:2px 0 10px;}
+  .adm-issue .adm-input{background:var(--surface);}
+  .adm-terms{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-bottom:4px;}
+  .adm-term{min-height:48px;border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:12px;padding:6px 1px;font:inherit;font-size:12px;line-height:1.2;touch-action:manipulation;user-select:none;-webkit-user-select:none;transition:transform 120ms var(--ease-out-strong),background-color 160ms ease,border-color 160ms ease;}
+  .adm-term small{display:block;font-size:10.5px;color:var(--text-soft);}
+  .adm-term:active{transform:scale(.97);}
+  .adm-term.on{background:var(--accent-soft);border-color:var(--accent);}
   .adm-input{width:100%;box-sizing:border-box;font:inherit;font-size:16px;background:var(--surface-2);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px;}
 </style>
   <!-- РЕДИЗАЙН 1.4: строгий тёмный финтех (ui-ux-pro-max: Minimalism & Swiss, Trust & Authority).
@@ -2872,20 +2881,35 @@
 <div class="modal-overlay" id="modal-admin">
   <div class="modal-content">
     <div class="modal-handle"></div>
-    <div class="modal-title">Тестовые коды</div>
+    <div class="modal-title">Админка</div>
     <div id="adm-login" style="display:none">
       <div class="settings-hint" style="margin-bottom:10px">Вставьте ссылку на админ-панель или код доступа из неё.</div>
       <input class="adm-input" id="adm-token" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="https://…/a/КОД">
       <button class="modal-btn modal-btn-primary" onclick="adminLogin()">Войти</button>
     </div>
     <div id="adm-body" style="display:none">
+      <div class="adm-issue">
+        <div class="adm-issue-title">Выдать подписку</div>
+        <div class="adm-issue-hint">Человек присылает код устройства. Телефон сам подхватит подписку — ключ пересылать не нужно.</div>
+        <input class="adm-input" id="adm-dev" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Код устройства: ABCD-EFGH-JKLM" aria-label="Код устройства">
+        <input class="adm-input" id="adm-note" autocomplete="off" maxlength="60" placeholder="Кто это (необязательно)" aria-label="Кто это">
+        <div class="adm-terms" id="adm-terms" role="radiogroup" aria-label="Срок подписки">
+          <button type="button" class="adm-term on" data-m="1">1 мес<small></small></button>
+          <button type="button" class="adm-term" data-m="3">3 мес<small></small></button>
+          <button type="button" class="adm-term" data-m="6">6 мес<small></small></button>
+          <button type="button" class="adm-term" data-m="12">12 мес<small></small></button>
+          <button type="button" class="adm-term" data-m="0">Навсегда<small>&nbsp;</small></button>
+        </div>
+        <button class="modal-btn modal-btn-primary" type="button" id="adm-issue-btn" onclick="adminIssue()">Выдать подписку</button>
+      </div>
       <div class="adm-stats">
         <div class="adm-stat"><b id="adm-all">—</b><span>всего</span></div>
         <div class="adm-stat"><b id="adm-used">—</b><span>активировано</span></div>
         <div class="adm-stat"><b id="adm-free">—</b><span>свободно</span></div>
       </div>
       <div class="adm-tabs" id="adm-tabs">
-        <button class="adm-tab on" data-f="all">Все</button>
+        <button class="adm-tab" data-f="subs">Подписки</button>
+        <button class="adm-tab on" data-f="all">Все коды</button>
         <button class="adm-tab" data-f="free">Свободные</button>
         <button class="adm-tab" data-f="used">Активированные</button>
         <button class="adm-tab" data-f="exp">Истёкшие</button>
@@ -5360,11 +5384,11 @@
   // В приложении нет ни кода доступа, ни списка кодов: всё приходит с сервера по коду, который знает только владелец.
   const ADMIN_SERVER = 'https://smartwallet-license.alex2003prokopenko.workers.dev';
   const ADMIN_TOKEN_KEY = 'sw_admin_token';
-  let versionTaps = 0, versionTapTimer = null, adminData = null, adminFilter = 'all';
+  let versionTaps = 0, versionTapTimer = null, adminData = null, adminFilter = 'all', adminMonths = 1;
 
   function renderAppVersion() {
     const m = location.href.match(/\/web\/(\d+)\//);
-    document.getElementById('app-version').textContent = 'SmartWallet 1.3 · интерфейс ' + (m ? m[1] : 'встроенный');
+    document.getElementById('app-version').textContent = 'SmartWallet 1.4 · интерфейс ' + (m ? m[1] : 'встроенный');
   }
 
   function versionTap() {
@@ -5417,6 +5441,8 @@
       }
       if (!res.ok) throw new Error(res.status);
       adminData = await res.json();
+      const price = adminData.price || 200;
+      document.querySelectorAll('.adm-term').forEach(t => { const m = +t.dataset.m; if (m) t.querySelector('small').textContent = rub(m * price); });
       renderAdmin();
     } catch (e) {
       list.innerHTML = '<div class="adm-empty">Нет связи с сервером</div>';
@@ -5424,6 +5450,45 @@
   }
 
   function adminState(c) { return !c.device ? 'free' : (c.expiry < adminData.today ? 'exp' : 'used'); }
+
+  async function adminIssue() {
+    const device = document.getElementById('adm-dev').value.trim();
+    if (!device) { showToast('Вставьте код устройства'); return; }
+    const btn = document.getElementById('adm-issue-btn');
+    btn.disabled = true;
+    try {
+      const res = await fetch(ADMIN_SERVER + '/a/' + adminToken() + '/issue', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ device, note: document.getElementById('adm-note').value.trim(), months: adminMonths || undefined, lifetime: adminMonths === 0 })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!data.ok) { showToast(data.message || 'Не получилось выдать'); return; }
+      const sub = data.sub;
+      showToast(sub.device + (sub.plan === 'L' ? ' — подписка навсегда' : ' — подписка до ' + new Date(sub.expiry * 86400000).toLocaleDateString('ru-RU', { timeZone: 'UTC' })));
+      document.getElementById('adm-dev').value = '';
+      document.getElementById('adm-note').value = '';
+      adminFilter = 'subs';
+      document.querySelectorAll('.adm-tab').forEach(t => t.classList.toggle('on', t.dataset.f === 'subs'));
+      loadAdmin();
+    } catch (e) {
+      showToast('Нет связи с сервером');
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function renderAdminSubs(esc, day) {
+    const subs = adminData.subs || [];
+    document.getElementById('adm-list').innerHTML = subs.length ? subs.map(s => {
+      const life = s.plan === 'L';
+      const badge = life ? '<span class="adm-badge adm-used">навсегда</span>'
+        : s.expiry >= adminData.today ? '<span class="adm-badge adm-used">до ' + day(s.expiry) + '</span>' : '<span class="adm-badge adm-exp">истекла</span>';
+      const paid = (s.history || []).reduce((a, h) => a + (h.sum || 0), 0);
+      return '<div class="adm-row"><div class="adm-main"><div class="adm-code">' + esc(s.device) + '</div><div class="adm-meta">' +
+        (s.note ? esc(s.note) + ' · ' : '') + 'выдано ' + (s.history || []).length + ' раз' + (paid ? ' · ' + rub(paid) : '') + '</div></div>' + badge +
+        '<button class="adm-copy" data-dev="' + esc(s.device) + '" data-note="' + esc(s.note || '') + '">Продлить</button></div>';
+    }).join('') : '<div class="adm-empty">Подписок пока нет</div>';
+  }
 
   function renderAdmin() {
     if (!adminData) return;
@@ -5434,6 +5499,7 @@
     document.getElementById('adm-free').textContent = codes.length - used;
     const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
     const day = d => new Date(d * 86400000).toLocaleDateString('ru-RU', { timeZone: 'UTC' });
+    if (adminFilter === 'subs') { renderAdminSubs(esc, day); return; }
     const rows = codes.filter(c => {
       const st = adminState(c);
       return adminFilter === 'all' || (adminFilter === 'used' ? st !== 'free' : st === adminFilter);
@@ -5471,8 +5537,43 @@
     adminFilter = b.dataset.f; renderAdmin();
   });
   document.getElementById('adm-list').addEventListener('click', e => {
+    const ext = e.target.closest('[data-dev]');
+    if (ext) {
+      document.getElementById('adm-dev').value = ext.dataset.dev;
+      document.getElementById('adm-note').value = ext.dataset.note;
+      document.querySelector('#modal-admin .modal-content').scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
     const b = e.target.closest('.adm-copy'); if (b) copyText(b.dataset.code);
   });
+  document.getElementById('adm-terms').addEventListener('click', e => {
+    const b = e.target.closest('.adm-term'); if (!b) return;
+    document.querySelectorAll('.adm-term').forEach(t => t.classList.toggle('on', t === b));
+    adminMonths = +b.dataset.m;
+  });
+
+  // Подписка, выданная админом, приходит сама: раз за запуск спрашиваем сервер.
+  // Новый ключ (первая оплата во время пробного периода или продление) включается без вставки.
+  const SUB_KEY_SEEN = 'sw_sub_key_seen';
+  async function syncSubscription() {
+    if (typeof License === 'undefined' || !License.getState) return;
+    try {
+      const device = JSON.parse(License.getState()).deviceCode;
+      if (!device) return;
+      const res = await fetch(ADMIN_SERVER + '/license', {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ device })
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!data.ok || !data.key) return;
+      let seen = '';
+      try { seen = localStorage.getItem(SUB_KEY_SEEN) || ''; } catch (e) {}
+      if (seen === data.key) return;
+      try { localStorage.setItem(SUB_KEY_SEEN, data.key); } catch (e) {}
+      License.activate(data.key);
+    } catch (e) { /* без сети — проверим при следующем запуске */ }
+  }
+  setTimeout(syncSubscription, 2500);
   renderAppVersion();
 
   window.onAppUpdateError = function (message) { showToast('Не удалось проверить обновления: ' + message); };

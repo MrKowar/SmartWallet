@@ -1,0 +1,17 @@
+{
+  "name": "SmartWallet",
+  "short_name": "SmartWallet",
+  "description": "Личный бюджет: лимит на день, копилки, кредиты и обязательные платежи",
+  "lang": "ru",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#080D1C",
+  "theme_color": "#080D1C",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

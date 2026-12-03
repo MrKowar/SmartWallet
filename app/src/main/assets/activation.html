@@ -293,7 +293,8 @@
       if (!data.ok || !data.key) { if (!silent) showSubMsg(data.message || 'Подписка пока не выдана', false); return; }
       // Главный экран тоже проверяет подписку — отмечаем ключ, чтобы он не включал его второй раз
       try { localStorage.setItem('sw_sub_key_seen', data.key); } catch (e) {}
-      const result = JSON.parse(bridge.activate(data.key));
+      // await: в веб-версии (iPhone) проверка ключа асинхронная, в Android ответ приходит сразу
+      const result = JSON.parse(await bridge.activate(data.key));
       if (result.ok) showSubMsg(result.message, true);
       else if (!silent) showSubMsg('Подписка закончилась. Оплатите продление — и нажмите «Проверить оплату» ещё раз', false);
     } catch (e) {
@@ -313,8 +314,8 @@
   function openBuy() { bridge.openBuy(); }
   function continueTrial() { bridge.continueTrial(); }
 
-  function pasteKey() {
-    const text = bridge.readClipboard();
+  async function pasteKey() {
+    const text = await bridge.readClipboard();
     if (text) document.getElementById('key-input').value = text.trim();
     else showMsg('Буфер обмена пуст', false);
   }
@@ -326,7 +327,7 @@
     const key = document.getElementById('key-input').value.trim();
     if (!key) { showMsg('Вставьте ключ активации', false); return; }
     if (/^SWT/i.test(key.replace(/\s+/g, ''))) { await redeemCode(key); return; }
-    const result = JSON.parse(bridge.activate(key));
+    const result = JSON.parse(await bridge.activate(key));
     showMsg(result.message, result.ok);
   }
 
@@ -344,7 +345,7 @@
       });
       const data = await res.json();
       if (!data.ok || !data.key) { showMsg(data.message || 'Код не подошёл', false); return; }
-      const result = JSON.parse(bridge.activate(data.key));
+      const result = JSON.parse(await bridge.activate(data.key));
       showMsg(result.message, result.ok);
     } catch (e) {
       showMsg('Нет связи с сервером. Проверьте интернет и попробуйте ещё раз', false);
@@ -353,8 +354,12 @@
     }
   }
 
-  render();
-  if (JSON.parse(bridge.getState()).status !== 'licensed') checkSub(true);
+  // В веб-версии код устройства считается асинхронно — ждём его (в Android __swReady нет)
+  (async () => {
+    if (window.__swReady) await window.__swReady;
+    render();
+    if (JSON.parse(bridge.getState()).status !== 'licensed') checkSub(true);
+  })();
 </script>
 </body>
 </html>

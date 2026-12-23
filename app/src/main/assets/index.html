@@ -2259,6 +2259,219 @@
       .ai-topic:active,.ai-send:active{transform:none;}
     }
   </style>
+  <!-- ДВИЖЕНИЕ: пружины, листы, меню, отклик. Токены кривых — в premium-polish, здесь к ним добавлены пружины -->
+  <style id="motion">
+    :root{
+      /* Запасные кривые для старого WebView; ниже — настоящие пружины через linear() */
+      --spring-soft:cubic-bezier(0.32, 0.72, 0, 1);
+      --spring-pop:cubic-bezier(0.34, 1.45, 0.64, 1);
+    }
+    @supports (transition-timing-function:linear(0, 1)){
+      :root{
+        --spring-soft:linear(0, 0.045, 0.149, 0.28, 0.415, 0.542, 0.654, 0.748, 0.823, 0.882, 0.926, 0.958, 0.98, 0.995, 1.003, 1.008, 1.011, 1.011, 1.01, 1.009, 1.008, 1.006, 1.005, 1.004, 1.003, 1.002, 1);  /* затухание 0.82: лёгкий перелёт ~1% */
+        --spring-pop:linear(0, 0.05, 0.172, 0.333, 0.503, 0.665, 0.806, 0.919, 1.003, 1.06, 1.092, 1.106, 1.105, 1.095, 1.079, 1.061, 1.043, 1.027, 1.013, 1.003, 0.996, 0.991, 0.989, 0.989, 0.989, 0.991, 0.993, 0.995, 0.996, 0.998, 1);    /* затухание 0.58: заметная упругость */
+      }
+    }
+
+    /* ----- Нижние листы: движение ведёт Motion (пружина и палец), CSS — только спокойный вариант ----- */
+    .modal-overlay::before{content:none;}
+    .modal-scrim{
+      position:absolute;inset:0;background:rgba(3,7,20,.62);
+      -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+    }
+    .modal-content{
+      /* Лист почти непрозрачный: второе размытие не видно, а кадры при перетаскивании ест */
+      -webkit-backdrop-filter:none;backdrop-filter:none;
+      /* «Юбка» под листом: при перелёте пружины снизу не открывается щель */
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.08), 0 -20px 50px -20px rgba(0,0,0,.7), 0 48px 0 0 #0C1634;
+    }
+    .modal-overlay.show .modal-content,.modal-overlay.closing .modal-content{animation:none;}
+    /* Полоска та же, но зона захвата — вся ширина листа и 48px в высоту */
+    .modal-handle{position:relative;width:auto;height:48px;margin:-22px -20px -5px;background:none;border-radius:0;touch-action:none;cursor:grab;}
+    .modal-handle::before{
+      content:'';position:absolute;left:50%;top:20px;width:36px;height:5px;margin-left:-18px;border-radius:5px;
+      background:rgba(255,255,255,.22);transition:transform 260ms var(--spring-pop), background-color 160ms ease;
+    }
+    .modal-title{touch-action:none;-webkit-user-select:none;user-select:none;}
+    .modal-overlay.is-dragging .modal-handle::before{transform:scaleX(1.35);background:rgba(255,255,255,.42);}
+    .modal-overlay.is-dragging,.modal-overlay.is-dragging .modal-handle{cursor:grabbing;}
+
+    /* ----- Вкладки: новая страница приезжает с той стороны, где стоит её кнопка ----- */
+    .page.active[data-dir="next"]{animation:page-next 260ms var(--ease-out-strong) backwards;}
+    .page.active[data-dir="prev"]{animation:page-prev 260ms var(--ease-out-strong) backwards;}
+    @keyframes page-next{from{opacity:0;transform:translateX(32px);}to{opacity:1;transform:none;}}
+    @keyframes page-prev{from{opacity:0;transform:translateX(-32px);}to{opacity:1;transform:none;}}
+
+    html,body{overflow-x:clip;} /* страница, приезжающая справа, не растягивает экран */
+    .nav-indicator{
+      position:absolute;left:0;top:0;border-radius:16px;pointer-events:none;
+      background:var(--accent-soft);box-shadow:inset 0 0 0 1px rgba(47,123,255,.32);
+    }
+    .bottom-nav .nav-item{position:relative;flex:1 1 0;min-width:0;padding-left:0;padding-right:0;}
+    @media (max-width: 340px){.nav-item span:not(.nav-icon){font-size:11px;letter-spacing:-.02em;}}
+    .bottom-nav.has-indicator .nav-item.active{background:none;box-shadow:none;}
+    .nav-item .nav-icon svg{transition:transform 420ms var(--spring-pop);}
+    .nav-item.active .nav-icon svg{transform:translateY(-1px) scale(1.08);}
+
+    /* ----- Числа: каждый знак — отдельная клетка, старый уходит, новый встаёт ----- */
+    .is-flowing{position:relative;white-space:nowrap;}
+    .fl-c{display:inline-block;white-space:pre;font-style:normal;}
+    .fl-ghost{position:absolute;display:block;font-style:normal;pointer-events:none;white-space:pre;}
+    .fl-ghost::before{content:attr(data-c);} /* знак в content: текст элемента всегда равен настоящему числу */
+
+    /* Три суммы в ряд: «100 000 ₽» помещается в клетку без переноса */
+    .month-big-card .month-stat-item{padding:14px 4px;}
+    .month-big-card .month-stat-item .ms-val{font-size:clamp(12px, 4.2cqi, 18px);}
+
+    /* ----- Списки ----- */
+    #main-ops-list,#obligations-list{position:relative;}
+    .list-ghost{position:absolute !important;pointer-events:none;margin:0;}
+
+    /* ----- Шкалы: полоса целиком въезжает слева, скруглённый конец не искажается ----- */
+    .daily-progress-fill,.loan-progress-fill,.ob-saved{width:100% !important;transform:translateX(-100%);}
+    .daily-progress-fill{transition:transform 620ms var(--ease-in-out-strong), background-color 240ms ease;}
+    .loan-progress{position:relative;}
+
+    /* ----- Единый отклик: вниз — сразу (90 мс), обратно — пружиной ----- */
+    .qa-btn,.hub-btn,.modal-btn,.goal-deposit-btn,.add-goal-btn,.goal-ai-btn,.ob-add,.ob-btn,.header-logo,
+    .daily-limit-card,.profile-card,.loan-card,.icon-btn,.pct-setting .pct-controls button,.forecast-tab,
+    .fab-add,.sheet-done,.mnav-btn,.set-profile,.mp-day-btn,.mp-payday-btn,.dist-balance-btn,.pct-remove,
+    .bucket-icon,.emoji-opt,.split-preset,.goal-tag,.coach-next,.ai-copy,.toast-undo,.month-closed{
+      transition:transform 420ms var(--spring-pop), background-color 160ms ease, border-color 160ms ease, color 160ms ease, opacity 160ms ease;
+    }
+    .expense-item{transition:transform 420ms var(--spring-pop), background-color 160ms ease;}
+    .category-item,.mp-cat{transition:transform 420ms var(--spring-pop), border-color 160ms ease, background-color 160ms ease, color 160ms ease;}
+    .nav-item{transition:color 160ms ease, transform 420ms var(--spring-pop);}
+    .qa-btn:active,.hub-btn:active,.modal-btn:active,.goal-deposit-btn:active,.add-goal-btn:active,.goal-ai-btn:active,
+    .ob-btn:active,.header-logo:active,.sheet-done:active,.mnav-btn:active,.mp-day-btn:active,.mp-payday-btn:active,
+    .dist-balance-btn:active,.split-preset:active,.goal-tag:active,.coach-next:active,.ai-copy:active,.toast-undo:active,
+    .category-item:active,.mp-cat:active,.fab-add:active,.ob-add:active,.bucket-icon:active,.emoji-opt:active,
+    .pct-remove:active,.pct-setting .pct-controls button:active{transform:scale(.96);transition-duration:90ms;}
+    .daily-limit-card:active,.profile-card:active,.loan-card:active,.set-profile:active,.month-closed:active,
+    .expense-item:active{transform:scale(.985);transition-duration:90ms;}
+    .nav-item:active{transform:scale(.93);transition-duration:90ms;}
+    /* Нажали кнопку внутри карточки — проседает кнопка, а не вся карточка */
+    .loan-card:has(button:active){transform:none;}
+
+    /* Подсказка с днями выплат стоит на тёмном фоне: тёмный текст от оранжевых кнопок на ней не читался */
+    .mp-payday-btn{color:var(--accent-2) !important;}
+
+    /* Переключатель: кружок тянется под пальцем и перелетает на другую сторону */
+    .switch{transition:background-color 220ms ease, box-shadow 220ms ease;}
+    .switch .switch-knob{transition:transform 420ms var(--spring-pop);}
+    .switch:active .switch-knob{transform:translateX(2px) scaleX(1.17);transition-duration:120ms;}
+    .switch[aria-checked="true"]:active .switch-knob{transform:translateX(20px) scaleX(1.17);}
+
+    /* Расход / Доход: одна плашка переезжает, а не две мигают */
+    .ops-type{position:relative;}
+    .ops-type[data-v]::before{
+      content:'';position:absolute;left:4px;top:4px;bottom:4px;width:calc(50% - 6px);border-radius:10px;
+      background:var(--surface-3);transition:transform 380ms var(--spring-soft);
+    }
+    .ops-type[data-v="income"]::before{transform:translateX(calc(100% + 4px));}
+    .ops-type button{position:relative;transition:color 160ms ease;}
+    .ops-type[data-v] button.active{background:none;}
+
+    .toast{transition:transform 440ms var(--spring-soft), opacity 180ms ease;}
+    .budget-why[open] #budget-why-rows{animation:why-in 240ms var(--ease-out-strong) backwards;}
+    @keyframes why-in{from{opacity:0;transform:translateY(-8px);}}
+
+    /* ----- Графики ----- */
+    .viz-bar{animation-duration:560ms;animation-delay:calc(var(--i, 0) * 28ms);transition:opacity 200ms ease;}
+    .viz-line{animation-duration:820ms;animation-delay:60ms;}
+    .viz-area{animation-delay:320ms;}
+    .viz-dot{animation-delay:640ms;}
+    .viz-end{animation-delay:680ms;}
+    .cat-share i{animation-duration:520ms;animation-delay:calc(var(--i, 0) * 35ms);}
+    .is-still .viz-bar{animation:none;} /* сменили месяц — столбцы те же, заново расти им незачем */
+    .viz-tip:not([hidden]){animation:tip-in 140ms ease backwards;}
+    @keyframes tip-in{from{opacity:0;}}
+
+    /* ----- Песочные часы: предметы рисуются, путь считает Motion.pour ----- */
+    .bills-container{overflow:visible;}
+    .hourglass-svg path{transition:transform 1000ms cubic-bezier(0.45, 0.05, 0.55, 0.95) 340ms;}
+    .fx-coin,.fx-note,.fx-grain{position:absolute;left:0;top:0;will-change:transform,opacity;}
+    .fx-coin{
+      width:24px;height:24px;margin:-24px 0 0 -12px;border-radius:50%;
+      background:
+        radial-gradient(circle at 50% 50%, transparent 0 56%, rgba(120,58,0,.55) 58% 64%, transparent 66%),
+        linear-gradient(130deg,#FFE9B8 0%,#FFC468 26%,#F08A1D 58%,#FFCF7D 78%,#C9650A 100%);
+      box-shadow:inset 0 0 0 1px rgba(255,240,205,.7), inset 0 -2px 3px rgba(110,48,0,.45);
+    }
+    .fx-coin::after{
+      content:'₽';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+      font-size:12px;font-weight:800;color:#7A3B00;text-shadow:0 1px 0 rgba(255,240,205,.7);
+    }
+    .fx-note{
+      width:46px;height:23px;margin:-23px 0 0 -23px;border-radius:3px;
+      background:
+        radial-gradient(circle at 50% 50%, rgba(234,240,255,.95) 0 5px, transparent 6px),
+        radial-gradient(circle at 50% 50%, transparent 0 7.5px, rgba(234,240,255,.55) 8px 8.8px, transparent 9.4px),
+        linear-gradient(100deg, rgba(255,255,255,.0) 30%, rgba(255,255,255,.28) 48%, rgba(255,255,255,0) 64%),
+        linear-gradient(180deg,#7FB0FF,#3E7DF0);
+      box-shadow:inset 0 0 0 1.5px rgba(234,240,255,.55), 0 3px 6px -2px rgba(0,0,0,.45);
+    }
+    .fx-grain{width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:#FFA85C;}
+    .hourglass-scene{transform-origin:50% 100%;}
+    /* Удар монеты: корпус проседает и качается с затуханием */
+    .hourglass-bounce{animation:hourglass-sway 980ms linear 300ms;}
+    @keyframes hourglass-sway{
+      0%{transform:none;}
+      7%{transform:scale(1.014,.982) rotate(.5deg);}
+      18%{transform:scale(.996,1.006) rotate(-1.1deg);}
+      32%{transform:scale(1.004,.996) rotate(.8deg);}
+      47%{transform:rotate(-.5deg);}
+      62%{transform:rotate(.3deg);}
+      78%{transform:rotate(-.14deg);}
+      100%{transform:none;}
+    }
+    /* Струя: сначала падает вниз, потом бежит, в конце хвост догоняет */
+    .sand-stream{stroke-dasharray:2.2 1.1;transform-origin:50px 57px;transform:scaleY(0);}
+    .sand-stream.is-pouring{animation:sand-drop 180ms cubic-bezier(0.32, 0, 0.67, 0) 330ms forwards, sand-run 150ms linear 330ms 7, sand-tail 160ms cubic-bezier(0.32, 0, 0.67, 0) 1300ms forwards;}
+    @keyframes sand-drop{to{transform:scaleY(1);}}
+    @keyframes sand-run{to{stroke-dashoffset:-6.6;}}
+    @keyframes sand-tail{from{opacity:1;}to{opacity:0;}}
+
+    /* ----- Редкий праздник: цель достигнута, кредит или сплит закрыт ----- */
+    .fx-award{
+      position:fixed;inset:0;z-index:350;pointer-events:none;display:flex;flex-direction:column;align-items:center;
+      padding-top:32vh;text-align:center;
+      background:radial-gradient(105% 50% at 50% 46%, rgba(5,9,22,.96) 0%, rgba(5,9,22,.9) 50%, rgba(5,9,22,0) 100%);
+    }
+    .fx-award canvas{position:absolute;inset:0;width:100%;height:100%;}
+    .fx-medal{position:relative;width:124px;height:124px;border-radius:50%;background:linear-gradient(155deg,#1B2B60,#0E1838);box-shadow:0 24px 48px -18px rgba(0,0,0,.8);}
+    .fx-medal svg{width:100%;height:100%;fill:none;stroke-linecap:round;stroke-linejoin:round;}
+    .fx-track{stroke:rgba(255,255,255,.1);stroke-width:5;}
+    .fx-ring{stroke-width:5;stroke-dasharray:1;stroke-dashoffset:0;transform:rotate(-90deg);transform-origin:50% 50%;}
+    .fx-mark{stroke:#fff;stroke-width:6;stroke-dasharray:1;stroke-dashoffset:0;}
+    .fx-award.is-goal .fx-ring{stroke:var(--orange);}
+    .fx-award.is-loan .fx-ring{stroke:var(--income);}
+    .fx-award b{position:relative;margin-top:18px;font-size:24px;line-height:1.2;letter-spacing:-.02em;color:#fff;}
+    .fx-award span{position:relative;margin-top:6px;max-width:300px;font-size:15px;line-height:1.35;color:#C6D2F0;overflow-wrap:anywhere;
+      display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+
+    /* ----- Меньше движения: проявление вместо перемещения ----- */
+    @media (prefers-reduced-motion: reduce){
+      :root{--spring-soft:ease;--spring-pop:ease;}
+      .modal-overlay.show .modal-content,.modal-overlay.show .modal-scrim{animation:fade-only 200ms ease backwards;}
+      .modal-overlay.closing .modal-content,.modal-overlay.closing .modal-scrim{animation:fade-out-only 150ms ease forwards;}
+      .page.active[data-dir]{animation:fade-only 150ms ease backwards;}
+      .budget-why[open] #budget-why-rows{animation:fade-only 150ms ease backwards;}
+      .nav-item .nav-icon svg,.nav-item.active .nav-icon svg{transition:none;transform:none;}
+      .daily-progress-fill,.switch .switch-knob,.ops-type[data-v]::before{transition-duration:1ms;}
+      .hourglass-bounce,.sand-stream.is-pouring{animation:none;}
+      .hourglass-svg path{transition:none;}
+      .toast{transition:opacity 200ms ease;}
+      button:active,[role="button"]:active,.nav-item:active,.category-item:active,.profile-card:active,
+      .daily-limit-card:active,.loan-card:active,.goal-tag:active{transform:none !important;opacity:.8;}
+    }
+  </style>
+<style>.modal-overlay.closing{pointer-events:none;}
+    #toast{width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box;}
+    .ops-more{display:block;width:100%;min-height:48px;margin-top:8px;border:1px solid var(--line);border-radius:14px;background:transparent;color:var(--accent-2);font:inherit;font-weight:600;}
+    .pay-breakdown .why-row span{min-width:0;overflow-wrap:anywhere;}
+    #pay-title,.debt-text b{overflow-wrap:anywhere;}
+    @media (max-width:350px){.split-row2{grid-template-columns:minmax(0,1fr);}.quick-actions-top{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;}.quick-actions-top .qa-btn{padding-left:6px;padding-right:6px;font-size:13px;min-width:0;}}</style>
 </head>
 <body>
 
@@ -2334,7 +2547,7 @@
       </div>
     </div>
     <div class="daily-progress-track">
-      <div class="daily-progress-fill" id="daily-progress" style="width: 0%"></div>
+      <div class="daily-progress-fill" id="daily-progress"></div>
     </div>
     <div class="daily-limit-footer">
       <span id="daily-footer-left">Базовый лимит: 0 ₽</span>
@@ -3155,6 +3368,570 @@
 </div>
 
 <script>
+  // ===== ДВИЖЕНИЕ: ПРУЖИНЫ, ЛИСТЫ, ЦИФРЫ, СПИСКИ, ПРАЗДНИКИ =====
+  // Только показ: деньги и хранение отсюда не меняются. Пружина считается заранее и отдаётся
+  // Web Animations API кадрами transform/opacity — кадры идут и при занятом основном потоке.
+  const Motion = (() => {
+    const reduced = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const calm = () => reduced() || !Element.prototype.animate;
+    const visible = el => !!el && el.getClientRects().length > 0;
+    const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+    const EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)';
+
+    // Положение пружины в момент t (секунды). response — за сколько доходит, damping 1 — без перелёта
+    function spring(from, to, v0, response, damping) {
+      const w = 2 * Math.PI / response, z = Math.min(damping, 1), wd = w * Math.sqrt(1 - z * z), x0 = from - to;
+      const at = t => to + Math.exp(-z * w * t) * (wd > 1e-3
+        ? x0 * Math.cos(wd * t) + (v0 + z * w * x0) / wd * Math.sin(wd * t)
+        : x0 + (v0 + w * x0) * t);
+      const speed = t => (at(t + 0.001) - at(Math.max(0, t - 0.001))) / (t > 0.001 ? 0.002 : 0.001 + t);
+      const eps = Math.max(0.002, Math.min(0.5, Math.abs(x0) / 200 || 0.5));
+      let end = 1 / 60;
+      for (let t = end; t < 1.2; t += 1 / 60) if (Math.abs(at(t) - to) > eps) end = t + 1 / 60;
+      return { at, speed, to, end };
+    }
+
+    const live = new WeakMap(); // элемент → идущая пружина: её перехватывают с текущего места и скорости
+
+    function now(el) {
+      const m = live.get(el);
+      if (!m) return null;
+      const t = clamp(((m.anim.currentTime || 0) - m.delay) / 1000, 0, m.ms / 1000);
+      return { x: m.s.at(t), v: t >= m.ms / 1000 ? 0 : m.s.speed(t) };
+    }
+
+    function stop(el) {
+      const m = live.get(el);
+      if (m) { live.delete(el); m.anim.cancel(); }
+    }
+
+    function run(el, s, frame, opts) {
+      const o = opts || {}, ms = Math.min(o.max || 900, s.end * 1000), n = Math.max(2, Math.round(ms / 16.7));
+      const frames = [];
+      for (let i = 0; i <= n; i++) {
+        const t = ms / 1000 * i / n;
+        frames.push(frame(i === n && !o.hold ? s.to : s.at(t), i === n ? 0 : s.speed(t)));
+      }
+      stop(el);
+      const anim = el.animate(frames, { duration: ms, delay: o.delay || 0, easing: 'linear', fill: 'both' });
+      const m = { anim, s, ms, delay: o.delay || 0 };
+      live.set(el, m);
+      if (!o.hold) anim.onfinish = () => { if (live.get(el) === m) stop(el); };
+      return m;
+    }
+
+    const moveY = x => ({ transform: `translate3d(0,${x.toFixed(2)}px,0)` });
+
+    // Лист ещё уезжает — изменения под ним начинаем чуть позже, чтобы их было видно
+    const settle = el => (!el.closest('.modal-overlay') && document.querySelector('.modal-overlay.show') ? 160 : 0);
+
+    // ----- Нижние листы -----
+    function parts(overlay) {
+      const sheet = overlay.querySelector('.modal-content');
+      let scrim = overlay.querySelector('.modal-scrim');
+      if (!scrim) {
+        scrim = document.createElement('div');
+        scrim.className = 'modal-scrim';
+        overlay.insertBefore(scrim, overlay.firstChild);
+      }
+      return { sheet, scrim, h: sheet.offsetHeight || 1 };
+    }
+
+    function slide(overlay, from, to, v, response, damping, opts) {
+      const { sheet, scrim, h } = parts(overlay);
+      const m = run(sheet, spring(from, to, v, response, damping), moveY, opts);
+      sheet.style.transform = '';
+      if (scrim._anim) scrim._anim.cancel();
+      scrim.style.opacity = '';
+      scrim._anim = scrim.animate(
+        [{ opacity: 1 - clamp(from / h, 0, 1) }, { opacity: 1 - clamp(to / h, 0, 1) }],
+        { duration: Math.min(m.ms, 280), easing: EASE_OUT, fill: 'both' });
+    }
+
+    function sheetIn(overlay, wasClosing) {
+      const { sheet, h } = parts(overlay);
+      if (calm()) return;
+      const cur = wasClosing ? now(sheet) : null;
+      slide(overlay, cur ? cur.x : h, 0, cur ? cur.v : 0, 0.38, 0.82);
+    }
+
+    function sheetOut(overlay, ms) {
+      if (calm()) return;
+      const { sheet, h } = parts(overlay);
+      const cur = overlay._fling || now(sheet) || { x: 0, v: 0 };
+      overlay._fling = null;
+      slide(overlay, cur.x, h + 40, Math.max(0, cur.v), 0.24, 1, { hold: true, max: ms });
+    }
+
+    function sheetGone(overlay) {
+      const { sheet, scrim } = parts(overlay);
+      stop(sheet);
+      sheet.style.transform = '';
+      if (scrim._anim) { scrim._anim.cancel(); scrim._anim = null; }
+      scrim.style.opacity = '';
+    }
+
+    // Свайп вниз за полоску или заголовок: лист идёт за пальцем, скорость броска решает, закрыть или вернуть
+    let drag = null;
+    const EXIT = /closeModal\(|cancelDistSettings\(/;
+
+    function dragStart(e) {
+      if (drag || e.button > 0 || !e.isPrimary) return;
+      const grip = e.target.closest && e.target.closest('.modal-handle, .modal-title');
+      const overlay = grip && grip.closest('.modal-overlay.show');
+      if (!overlay || overlay.classList.contains('closing')) return;
+      const { sheet, scrim, h } = parts(overlay);
+      const cur = now(sheet);
+      drag = { id: e.pointerId, overlay, sheet, scrim, h, grip, y0: e.clientY - (cur ? cur.x : 0), y: cur ? cur.x : 0, track: [] };
+      try { grip.setPointerCapture(e.pointerId); } catch (err) {}
+      dragPlace(cur ? cur.x : 0);
+      stop(sheet);
+      if (scrim._anim) { scrim._anim.cancel(); scrim._anim = null; }
+      drag.track.push([e.timeStamp, e.clientY]);
+      overlay.classList.add('is-dragging');
+    }
+
+    function dragPlace(y) {
+      const d = drag;
+      // Выше своего места лист не едет, а упирается с нарастающим сопротивлением
+      d.y = y >= 0 ? y : -(-y * d.h * 0.2) / (d.h + 0.55 * -y * 4);
+      d.sheet.style.transform = `translate3d(0,${d.y.toFixed(2)}px,0)`;
+      d.scrim.style.opacity = String(1 - clamp(d.y / d.h, 0, 1));
+    }
+
+    function dragMove(e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      drag.track.push([e.timeStamp, e.clientY]);
+      while (drag.track.length > 2 && e.timeStamp - drag.track[0][0] > 90) drag.track.shift();
+      dragPlace(e.clientY - drag.y0);
+    }
+
+    function dragEnd(e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      const d = drag, a = d.track[0], b = d.track[d.track.length - 1];
+      drag = null;
+      d.overlay.classList.remove('is-dragging');
+      const held = e.timeStamp - b[0] > 80; // палец остановился — это не бросок
+      const v = held || b[0] - a[0] < 1 ? 0 : clamp((b[1] - a[1]) / (b[0] - a[0]) * 1000, -4000, 4000);
+      const lands = d.y + v * 0.099; // куда лист доехал бы по инерции
+      const exit = [...d.overlay.querySelectorAll('.modal-btn-cancel, .sheet-done')]
+        .filter(x => EXIT.test(x.getAttribute('onclick') || '')).pop();
+      if (e.type === 'pointerup' && exit && d.y > 8 && v > -150 && (v > 700 || lands > d.h * 0.42)) {
+        if (!calm()) d.overlay._fling = { x: d.y, v };
+        exit.click(); // тот же путь, что у «Отмена» / «Готово»
+        return;
+      }
+      if (calm()) { sheetGone(d.overlay); return; }
+      if (Math.abs(d.y) < 0.5 && !v) { sheetGone(d.overlay); return; }
+      slide(d.overlay, d.y, 0, v, 0.36, 0.8);
+    }
+
+    document.addEventListener('pointerdown', dragStart);
+    document.addEventListener('pointermove', dragMove);
+    document.addEventListener('pointerup', dragEnd);
+    document.addEventListener('pointercancel', dragEnd);
+
+    // ----- Нижнее меню: плашка переезжает и слегка вытягивается по ходу -----
+    function navTo(jump) {
+      const bar = document.querySelector('.bottom-nav');
+      const item = bar && bar.querySelector('.nav-item.active');
+      if (!item || !visible(bar)) return;
+      let pill = bar.querySelector('.nav-indicator');
+      if (!pill) {
+        pill = document.createElement('span');
+        pill.className = 'nav-indicator';
+        pill.setAttribute('aria-hidden', 'true');
+        bar.insertBefore(pill, bar.firstChild);
+        bar.classList.add('has-indicator');
+        jump = true;
+      }
+      const to = item.offsetLeft, top = item.offsetTop;
+      if (!jump && pill._x === to) return;
+      const cur = now(pill) || { x: pill._x, v: 0 };
+      pill.style.width = item.offsetWidth + 'px';
+      pill.style.height = item.offsetHeight + 'px';
+      const frame = (x, v) => ({ transform: `translate3d(${x.toFixed(2)}px,${top}px,0) scale(${(1 + Math.min(0.14, Math.abs(v) / 14000)).toFixed(4)},${(1 - Math.min(0.08, Math.abs(v) / 26000)).toFixed(4)})` });
+      pill._x = to;
+      pill.style.transform = frame(to, 0).transform;
+      if (jump || calm() || cur.x === undefined) { stop(pill); return; }
+      run(pill, spring(cur.x, to, cur.v, 0.32, 0.8), frame);
+    }
+    window.addEventListener('resize', () => navTo(true));
+
+    // ----- Числа -----
+    const seen = new Map(); // ключ → что человек видел последним: переживает перерисовку карточек
+
+    function glyphs(el) {
+      const base = el.getBoundingClientRect(), out = [], range = document.createRange();
+      const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+        for (let i = 0; i < n.data.length; i++) {
+          range.setStart(n, i); range.setEnd(n, i + 1);
+          const r = range.getBoundingClientRect();
+          out.push({ c: n.data[i], x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height, size: getComputedStyle(n.parentNode).fontSize });
+        }
+      }
+      return out;
+    }
+
+    const toNumber = html => {
+      const s = html.replace(/<[^>]*>/g, '');
+      return (/[−-]/.test(s) ? -1 : 1) * (parseFloat(s.replace(/[^\d,.]/g, '').replace(',', '.')) || 0);
+    };
+
+    // html — готовая строка с настоящим числом. Она попадает в страницу сразу и целиком:
+    // анимируются только положения знаков, поэтому итог всегда точный
+    function flow(el, html, opts) {
+      if (!el) return;
+      const o = opts || {}, shown = visible(el);
+      const before = o.key !== undefined ? seen.get(o.key) : el._seen;
+      if (el._flow === html && (before === html || !shown)) return;
+      clearTimeout(el._flowTimer);
+      const remember = () => { el._seen = html; if (o.key !== undefined) seen.set(o.key, html); };
+      el._flow = html;
+      if (!shown || calm() || before === html || (before === undefined && !o.cascade)) {
+        el.innerHTML = html;
+        el.classList.remove('is-flowing');
+        if (shown) remember();
+        return;
+      }
+      let old = [];
+      if (before !== undefined) { el.innerHTML = before; old = glyphs(el); }
+      el.innerHTML = html;
+      remember();
+
+      const cells = [], nodes = [], walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) nodes.push(n);
+      nodes.forEach(n => {
+        const f = document.createDocumentFragment();
+        for (const c of n.data) {
+          const s = document.createElement('i'); // не span: у «.budget-amount span» свой кегль
+          s.className = 'fl-c'; s.textContent = c;
+          cells.push(s); f.appendChild(s);
+        }
+        n.parentNode.replaceChild(f, n);
+      });
+      el.classList.add('is-flowing');
+      const base = el.getBoundingClientRect(), xs = cells.map(s => s.getBoundingClientRect().left - base.left);
+
+      const up = before === undefined || toNumber(html) >= toNumber(before) ? 1 : -1; // выросло — цифры идут вверх
+      const wait = settle(el);
+      let last = 0, k = 0;
+      // Сравниваем разряды справа: единицы с единицами, тысячи с тысячами
+      for (let i = 0; i < Math.max(cells.length, old.length); i++) {
+        const cell = cells[cells.length - 1 - i], was = old[old.length - 1 - i];
+        if (cell && was && cell.textContent === was.c) {
+          const dx = was.x - xs[cells.length - 1 - i];
+          if (Math.abs(dx) > 0.5) last = Math.max(last, run(cell, spring(dx, 0, 0, 0.34, 0.9), x => ({ transform: `translateX(${x.toFixed(2)}px)` }), { delay: wait }).ms + wait);
+          continue;
+        }
+        const delay = wait + Math.min(k++, 8) * 22;
+        if (was && was.c.trim()) {
+          const g = document.createElement('i');
+          g.className = 'fl-ghost'; g.dataset.c = was.c; g.setAttribute('aria-hidden', 'true');
+          g.style.cssText = `left:${was.x}px;top:${was.y}px;height:${was.h}px;line-height:${was.h}px;font-size:${was.size}`;
+          el.appendChild(g);
+          g.animate([{ transform: 'none', opacity: 1 }, { transform: `translateY(${-55 * up}%)`, opacity: 0 }], { duration: 200, delay, easing: EASE_OUT, fill: 'both' });
+        }
+        if (cell && cell.textContent.trim()) {
+          const s = spring(1, 0, 0, 0.34, 0.74);
+          last = Math.max(last, run(cell, s, x => ({ transform: `translateY(${(x * 60 * up).toFixed(2)}%)`, opacity: clamp(1 - x, 0, 1) }), { delay }).ms + delay);
+        }
+      }
+      el._flowTimer = setTimeout(() => {
+        if (el._flow !== html) return;
+        el.innerHTML = html;
+        el.classList.remove('is-flowing');
+      }, last + 60);
+    }
+
+    // Числа и шкалы в карточках, которые каждый раз собираются заново: [data-flow="ключ"], [data-fill="ключ"]
+    function refresh(root) {
+      if (!root) return;
+      root.querySelectorAll('[data-flow]').forEach(el => flow(el, el.innerHTML, { key: el.dataset.flow }));
+      root.querySelectorAll('[data-fill]').forEach(el => fill(el));
+    }
+
+    function fill(el) {
+      const pct = clamp(Number(el.dataset.pct) || 0, 0, 100), key = 'fill:' + el.dataset.fill, was = seen.get(key);
+      el.style.transform = `translateX(${pct - 100}%)`;
+      if (!visible(el)) return;
+      seen.set(key, pct);
+      if (calm() || was === pct) return;
+      run(el, spring((was || 0) - 100, pct - 100, 0, 0.5, 1), x => ({ transform: `translateX(${x.toFixed(2)}%)` }), { delay: settle(el) });
+    }
+
+    // ----- Списки: новая строка встаёт, удалённая уходит, соседи смыкаются -----
+    function listSnap(box, selector, keyOf) {
+      if (!box || calm() || !visible(box) || !box._ready) return null;
+      const base = box.getBoundingClientRect(), rows = new Map(), used = {};
+      box.querySelectorAll(selector).forEach(el => {
+        if (el.classList.contains('list-ghost')) return;
+        let key = keyOf(el);
+        used[key] = (used[key] || 0) + 1;
+        if (used[key] > 1) key += '#' + used[key];
+        const r = el.getBoundingClientRect();
+        rows.set(key, { el, top: r.top - base.top, left: r.left - base.left, w: el.offsetWidth });
+      });
+      return { rows, scroll: window.scrollY };
+    }
+
+    function listPlay(box, selector, keyOf, snap, opts) {
+      box._ready = true;
+      if (!snap) return;
+      const o = opts || {}, base = box.getBoundingClientRect(), wait = settle(box), used = {}, fresh = [], stay = [];
+      box.querySelectorAll(selector).forEach(el => {
+        let key = keyOf(el);
+        used[key] = (used[key] || 0) + 1;
+        if (used[key] > 1) key += '#' + used[key];
+        const old = snap.rows.get(key), top = el.getBoundingClientRect().top - base.top;
+        if (old) { snap.rows.delete(key); stay.push([el, old.top - top, old.el]); } else fresh.push([el, key]);
+      });
+      const gone = [...snap.rows].filter(([key]) => !o.isGone || o.isGone(key));
+      const shift = wait + (gone.length ? 60 : 0);
+
+      // Страница стала короче, и прокрутка упёрлась в низ — доезжаем до нового места, а не прыгаем
+      const cut = snap.scroll - window.scrollY, page = box.closest('.page');
+      const atEnd = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
+      if (page && cut > 1 && atEnd) run(page, spring(-cut, 0, 0, 0.4, 1), moveY, { delay: shift });
+
+      stay.forEach(([el, dy, was]) => {
+        if (Math.abs(dy) > 0.5) run(el, spring(dy, 0, 0, 0.36, 0.92), moveY, { delay: shift });
+        if (o.onStay) o.onStay(el, was, wait);
+      });
+      fresh.forEach(([el, key], i) => {
+        const isNew = !o.isNew || o.isNew(key);
+        run(el, spring(1, 0, 0, 0.36, 0.8), x => ({
+          transform: isNew ? `translate3d(0,${(-18 * x).toFixed(2)}px,0) scale(${(1 - 0.05 * x).toFixed(4)})` : 'none',
+          opacity: clamp(1 - x, 0, 1)
+        }), { delay: wait + 60 + Math.min(i, 5) * 30 });
+        if (isNew) el.animate([{ backgroundColor: 'rgba(47,123,255,.22)' }, { backgroundColor: 'rgba(47,123,255,0)' }], { duration: 900, delay: wait + 120, easing: 'ease-out', fill: 'backwards' });
+      });
+      gone.forEach(([, old]) => {
+        const g = old.el;
+        g.classList.add('list-ghost');
+        g.setAttribute('aria-hidden', 'true');
+        g.removeAttribute('tabindex');
+        g.style.top = old.top + 'px'; g.style.left = old.left + 'px'; g.style.width = old.w + 'px';
+        box.appendChild(g);
+        const a = g.animate([{ transform: 'none', opacity: 1 }, { transform: 'translate3d(-56px,0,0) scale(.96)', opacity: 0 }], { duration: 220, delay: wait, easing: EASE_OUT, fill: 'both' });
+        a.onfinish = () => g.remove();
+      });
+    }
+
+    // Переключатели, которые перерисовываются вместе со списком: кружок доезжает от прежнего положения
+    function switches(box, render) {
+      const on = el => el.getAttribute('aria-checked') === 'true';
+      const was = calm() || !visible(box) ? null : [...box.querySelectorAll('.switch')].map(on);
+      render();
+      if (!was) return;
+      const list = [...box.querySelectorAll('.switch')];
+      if (list.length !== was.length) return;
+      list.forEach((el, i) => {
+        if (on(el) === was[i]) return;
+        run(el.firstElementChild, spring(was[i] ? 22 : 0, on(el) ? 22 : 0, 0, 0.32, 0.68), x => ({ transform: `translateX(${x.toFixed(2)}px)` }));
+        const bg = getComputedStyle(el).backgroundColor;
+        el.animate([{ backgroundColor: was[i] ? '#FF8A2A' : '#1F3170' }, { backgroundColor: bg }], { duration: 220, easing: 'ease' });
+      });
+    }
+
+    // Содержимое сменилось на соседнее (месяц назад / вперёд): короткий сдвиг в сторону перехода
+    function nudge(els, dir) {
+      if (calm()) return;
+      els.forEach(el => { if (visible(el)) el.animate([{ transform: `translateX(${dir * 20}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 240, easing: EASE_OUT }); });
+    }
+
+    // ----- Песочные часы: деньги падают, отскакивают и уходят в песок -----
+    // Координаты — в px сцены 200×230: SVG 100×120 лежит внизу в масштабе 220/120
+    const glassY = y => 10 + y * 220 / 120;
+    // Уровни песка в единицах SVG. Колбы — треугольники, поэтому высота растёт как корень из объёма
+    const left = pct => Math.sqrt(1 - clamp(pct, 0, 100) / 100);
+    const sandTop = pct => +(pct >= 100 ? 62 : 57 - 42 * left(pct)).toFixed(2);
+    const sandBottom = pct => +(64 + 43 * left(pct) - 9 * clamp(pct, 0, 100) / 100).toFixed(2);
+
+    function fly(box, cls, frames, delay) {
+      const el = document.createElement('div');
+      el.className = cls;
+      box.appendChild(el);
+      const a = el.animate(frames, { duration: (frames.length - 1) * 1000 / 60, delay, easing: 'linear', fill: 'both' });
+      a.onfinish = () => el.remove();
+    }
+
+    function splash(box, x, y, delay, n) {
+      for (let i = 0; i < n; i++) {
+        const vx = (Math.random() - 0.5) * 130, vy = -70 - Math.random() * 90, frames = [];
+        for (let f = 0; f <= 18; f++) {
+          const t = f / 60;
+          frames.push({ transform: `translate(${(x + vx * t).toFixed(1)}px,${(y + vy * t + 450 * t * t).toFixed(1)}px)`, opacity: f < 12 ? 1 : (18 - f) / 6 });
+        }
+        fly(box, 'fx-grain', frames, delay);
+      }
+    }
+
+    function coinPath(x0, ground) {
+      const frames = [], G = 1500, dt = 1 / 60;
+      let x = x0, y = -34, vy = 90, vx = (100 - x0) * 0.35, spin = Math.random() * 180, vs = 620 + Math.random() * 260, tilt = (Math.random() - 0.5) * 30, hits = 0, hit = 0, f = 0;
+      while (f < 52 && hits < 3) {
+        frames.push({ transform: `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) perspective(260px) rotateZ(${tilt.toFixed(1)}deg) rotateY(${spin.toFixed(1)}deg)`, opacity: Math.min(1, f / 4) });
+        vy += G * dt; y += vy * dt; x += vx * dt; spin += vs * dt;
+        if (y >= ground) {
+          y = ground;
+          if (!hits) hit = f * 1000 / 60;
+          vy = -vy * (hits ? 0.34 : 0.42); // песок гасит: второй отскок слабее первого
+          vx = vx * 0.5 + (100 - x) * 0.6; vs *= 0.5; tilt *= 0.5; hits++;
+        }
+        f++;
+      }
+      for (let i = 1; i <= 10; i++) { // ложится плашмя и тонет
+        const p = i / 10;
+        frames.push({ transform: `translate(${(x + (100 - x) * 0.4 * p).toFixed(1)}px,${(y + 12 * p * p).toFixed(1)}px) perspective(260px) rotateX(${(70 * p).toFixed(1)}deg) scale(${(1 - 0.35 * p).toFixed(3)})`, opacity: 1 - p * p });
+      }
+      return { frames, hit, x };
+    }
+
+    function notePath(x0, ground) {
+      const frames = [], dt = 1 / 60, phase = Math.random() * 6.28, dir = Math.random() < 0.5 ? -1 : 1;
+      let y = -38, vy = 60, f = 0, x = x0, rz = 0, rx = 0;
+      while (y < ground && f < 56) {
+        const t = f * dt, sway = Math.sin(t * 9 + phase);
+        x = x0 + (100 - x0) * Math.min(1, t / 0.8) + sway * 11;
+        rz = Math.cos(t * 9 + phase) * 17 * dir;     // наклон следует за боковым ходом
+        rx = Math.sin(t * 7 + phase) * 52;           // купюра «планирует» и ловит свет
+        frames.push({ transform: `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) perspective(260px) rotateZ(${rz.toFixed(1)}deg) rotateX(${rx.toFixed(1)}deg)`, opacity: Math.min(1, f / 5) });
+        // Плашмя воздух держит сильнее, ребром — проваливается
+        vy += (1500 - vy * (4.2 + 2.6 * Math.cos(rx * Math.PI / 180))) * dt;
+        y += vy * dt; f++;
+      }
+      for (let i = 1; i <= 12; i++) {
+        const p = i / 12;
+        frames.push({ transform: `translate(${(x + (100 - x) * p).toFixed(1)}px,${(Math.min(y, ground) + 12 * p * p).toFixed(1)}px) perspective(260px) rotateZ(${(rz * (1 - p)).toFixed(1)}deg) rotateX(${(rx + (74 - rx) * p).toFixed(1)}deg) scale(${(1 - 0.5 * p).toFixed(3)})`, opacity: 1 - p * p });
+      }
+      return { frames, hit: f * 1000 / 60, x };
+    }
+
+    function pour(goalId, fromPct, toPct) {
+      const box = document.getElementById(`bills-container-${goalId}`);
+      const stream = document.getElementById(`sand-stream-${goalId}`);
+      if (!box || calm()) return;
+      const topSand = glassY(Math.min(57, sandTop(fromPct))), heap = glassY(Math.max(66, sandBottom(toPct)));
+      const reach = 6 + 24 * left(fromPct); // чем меньше песка сверху, тем уже место падения
+      ['coin', 'note', 'coin', 'note', 'coin', 'coin'].forEach((kind, i) => {
+        const x0 = 100 + (Math.random() * 2 - 1) * reach, delay = i * 85;
+        const p = kind === 'coin' ? coinPath(x0, topSand + 3) : notePath(x0, topSand + 3);
+        fly(box, 'fx-' + kind, p.frames, delay);
+        if (kind === 'coin') splash(box, p.x, topSand, delay + p.hit, 4);
+      });
+      if (stream) stream.classList.add('is-pouring');
+      for (let i = 0; i < 7; i++) splash(box, 100, heap, 500 + i * 115, 2);
+    }
+
+    // ----- Редкий праздник -----
+    let marks = null;
+
+    // Сравниваем с прошлым пересчётом: цель стала полной, кредит или сплит — без неоплаченных платежей
+    function milestones(d) {
+      const next = new Map();
+      (d.goals || []).forEach(g => next.set('g:' + g.id, { done: g.target > 0 && g.current >= g.target, kind: 'goal', title: 'Цель достигнута', name: g.name }));
+      (d.loans || []).forEach(l => next.set('l:' + l.id, {
+        done: (l.schedule || []).every(p => p.status === 'paid'), kind: 'loan',
+        title: l.kind === 'split' ? 'Сплит закрыт' : 'Кредит закрыт', name: l.name
+      }));
+      const hit = marks && [...next].find(([k, m]) => m.done && marks.has(k) && !marks.get(k).done);
+      marks = next;
+      // Пополнение копилки: сначала досыплются монеты. Успели нажать «Отменить» — праздника нет
+      if (hit) setTimeout(() => { if (marks.has(hit[0]) && marks.get(hit[0]).done) celebrate(hit[1]); }, Math.max(240, pourEndsAt - Date.now() + 240));
+    }
+
+    function celebrate(m) {
+      const old = document.querySelector('.fx-award');
+      if (old) old.remove();
+      const root = document.createElement('div');
+      root.className = `fx-award is-${m.kind}`;
+      root.setAttribute('role', 'status');
+      root.innerHTML = `<canvas aria-hidden="true"></canvas>
+        <div class="fx-medal" aria-hidden="true"><svg viewBox="0 0 124 124"><circle class="fx-track" cx="62" cy="62" r="52"/><circle class="fx-ring" cx="62" cy="62" r="52" pathLength="1"/>
+        <path class="fx-mark" pathLength="1" d="${m.kind === 'goal' ? 'M48 88V38h30l-8 12 8 12H48' : 'M41 64l15 15 28-32'}"/></svg></div><b></b><span></span>`;
+      root.querySelector('b').textContent = m.title;
+      root.querySelector('span').textContent = `«${m.name}»`;
+      document.body.appendChild(root);
+      setTimeout(() => root.remove(), 1500);
+      if (calm()) return;
+      root.animate([{ opacity: 0 }, { opacity: 1, offset: 0.1 }, { opacity: 1, offset: 0.84 }, { opacity: 0 }], { duration: 1500, fill: 'both' });
+      const medal = root.querySelector('.fx-medal');
+      run(medal, spring(1, 0, 0, 0.4, 0.62), x => ({ transform: `translate3d(0,${(46 * x).toFixed(1)}px,0) scale(${(1 - 0.3 * x).toFixed(4)})`, opacity: clamp(1.6 - 1.6 * x, 0, 1) }));
+      const draw = (sel, delay, duration) => root.querySelector(sel).animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration, delay, easing: 'cubic-bezier(0.77, 0, 0.175, 1)', fill: 'both' });
+      draw('.fx-ring', 60, 460);
+      draw('.fx-mark', 330, 300);
+      ['b', 'span'].forEach((s, i) => run(root.querySelector(s), spring(1, 0, 0, 0.36, 0.86), x => ({ transform: `translate3d(0,${(16 * x).toFixed(1)}px,0)`, opacity: clamp(1 - x, 0, 1) }), { delay: 200 + i * 60 }));
+      confetti(root, medal, m.kind);
+    }
+
+    // Бумага и монеты: сопротивление воздуха, тяжесть, кувырок в глубину со сменой стороны
+    function confetti(root, medal, kind) {
+      const cv = root.querySelector('canvas'), ctx = cv.getContext('2d');
+      if (!ctx) return;
+      const W = window.innerWidth, H = window.innerHeight, k = Math.min(2, window.devicePixelRatio || 1);
+      cv.width = W * k; cv.height = H * k;
+      const cx = W / 2, cy = medal.offsetTop + 62;
+      const tones = kind === 'goal'
+        ? [['#FFB05C', '#C9650A'], ['#FF8A2A', '#A84B00'], ['#5B9BFF', '#1D4ED8'], ['#EAF0FF', '#93A6D6']]
+        : [['#34D399', '#0F8A5F'], ['#8FF0C8', '#1FA877'], ['#5B9BFF', '#1D4ED8'], ['#EAF0FF', '#93A6D6']];
+      const bits = [];
+      for (let i = 0; i < 84; i++) {
+        const coin = i % 7 === 0, a = -Math.PI / 2 + (Math.random() - 0.5) * 2.5, sp = (coin ? 520 : 640) + Math.random() * 620;
+        bits.push({
+          coin, x: cx + Math.cos(a) * 44, y: cy + Math.sin(a) * 44, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+          w: coin ? 9 : 6 + Math.random() * 5, h: 9 + Math.random() * 7, r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 9,
+          p: Math.random() * 6.28, vp: 7 + Math.random() * 9, drag: coin ? 0.7 : 2.4 + Math.random() * 1.3, tone: tones[i % tones.length]
+        });
+      }
+      const start = performance.now() + 120;
+      let last = start;
+      const step = t => {
+        if (!root.isConnected) return;
+        const dt = clamp((t - last) / 1000, 0, 0.034);
+        last = Math.max(last, t);
+        ctx.setTransform(k, 0, 0, k, 0, 0);
+        ctx.clearRect(0, 0, W, H);
+        if (t >= start) bits.forEach(b => {
+          const air = Math.exp(-b.drag * dt);
+          b.vx = b.vx * air + (b.coin ? 0 : Math.sin(b.p) * 260 * dt);
+          b.vy = b.vy * air + 1250 * dt;
+          b.x += b.vx * dt; b.y += b.vy * dt; b.r += b.vr * dt; b.p += b.vp * dt;
+          const face = Math.cos(b.p);
+          ctx.save();
+          ctx.translate(b.x, b.y);
+          if (b.coin) {
+            ctx.rotate(b.r * 0.2);
+            const sx = Math.max(0.16, Math.abs(face));
+            ctx.fillStyle = '#A85A08';
+            ctx.beginPath(); ctx.ellipse(1.6, 0, b.w * sx, b.w, 0, 0, 6.29); ctx.fill(); // ребро
+            ctx.fillStyle = '#FFC468';
+            ctx.beginPath(); ctx.ellipse(0, 0, b.w * sx, b.w, 0, 0, 6.29); ctx.fill();
+            ctx.fillStyle = '#FFE3A6';
+            ctx.beginPath(); ctx.ellipse(-b.w * sx * 0.25, -b.w * 0.25, b.w * sx * 0.45, b.w * 0.45, 0, 0, 6.29); ctx.fill();
+          } else {
+            ctx.rotate(b.r);
+            ctx.scale(1, face);
+            ctx.fillStyle = b.tone[face > 0 ? 0 : 1];
+            ctx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h);
+          }
+          ctx.restore();
+        });
+        requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    }
+
+    return {
+      sheetIn, sheetOut, sheetGone, navTo, flow, refresh, listSnap, listPlay, switches, nudge, pour, sandTop, sandBottom, milestones,
+      forgetMilestones() { marks = null; },
+      sweep(el, wait) { // платёж только что оплачен: полоса заполняется и растворяется
+        el.animate([{ transform: 'scaleX(0)', opacity: 1, easing: EASE_OUT }, { transform: 'scaleX(1)', opacity: 1, offset: 0.55 }, { transform: 'scaleX(1)', opacity: 0 }], { duration: 760, delay: wait });
+      }
+    };
+  })();
+
   // ===== CONFIG & STATE =====
   const CATS_EXPENSE = [
     { id: 'food', name: 'Продукты', icon: '🛒' },
@@ -3252,7 +4029,9 @@
   function normalizeData(d) {
     if(!d) d = {};
     if(!Array.isArray(d.transactions)) d.transactions = [];
-    if(!Array.isArray(d.goals) || d.goals.length === 0) {
+    d.transactions = d.transactions.filter(t => t && typeof t === 'object' && Number.isFinite(Number(t.amount)));
+    d.transactions.forEach(t => { t.amount = Number(t.amount); });
+    if(!Array.isArray(d.goals)) {
       d.goals = [ { id: 'car-goal', name: 'Накопить на машину', current: 0, target: 300000 } ];
     }
     if(!d.distPct) d.distPct = {};
@@ -3270,6 +4049,7 @@
     const legacyCarPct = (typeof d.distPct.car === 'number') ? d.distPct.car : 10;
     delete d.distPct.car;
 
+    d.goals = d.goals.filter(g => g && typeof g === 'object');
     d.goals.forEach(g => {
       if(typeof g.current !== 'number') g.current = 0;
       if(typeof g.target !== 'number') g.target = 0;
@@ -3379,6 +4159,22 @@
     const now = new Date();
     document.getElementById('header-date').textContent = `${days[now.getDay()]}, ${now.getDate()} ${months[now.getMonth()]}`;
   }
+
+  // Приложение могут не закрывать сутками: наступил новый день — дата, лимит и период обновляются
+  let shownDay = isoDate(new Date());
+  function refreshIfNewDay() {
+    const day = isoDate(new Date());
+    if (document.hidden || day === shownDay) return;
+    shownDay = day;
+    updateHeaderDate();
+    recalculateEverything();
+    const page = (document.querySelector('.nav-item.active') || { dataset: {} }).dataset.page;
+    if (page === 'month') updateMonthPage();
+    if (page === 'analytics') updateAnalyticsPage();
+    if (page === 'goals') updateGoalsPage();
+  }
+  document.addEventListener('visibilitychange', refreshIfNewDay);
+  setInterval(refreshIfNewDay, 60000);
 
   // ===== ПЕРИОД ВЫПЛАТ (график доходов) =====
   function startOfDay(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
@@ -3500,15 +4296,12 @@
       // периода не идёт. Остальное (доля этой выплаты и недокопленное) — расход текущего периода
       if (isWithinPeriod(tDate, period)) {
         if (t.type === 'income') periodIncome += t.amount;
-        else if (t.category === 'loan' || t.fromReserve) {
+        else {
           // Из отложенного раньше, из отложенного с этой выплаты и из «отложенных» (долг) —
           // всё это не трата периода; на баланс ложится только то, что человек взял с баланса
-          const savedEarlier = typeof t.savedBefore === 'number' ? t.savedBefore : t.amount; // старые записи
-          const reservedNow = Number(t.reservedNow) || 0;
-          usedReserve += reservedNow;
-          periodExpense += Math.max(0, t.amount - savedEarlier - reservedNow - (Number(t.savingsPart) || 0));
+          if (isObligationTx(t)) usedReserve += Number(t.reservedNow) || 0;
+          periodExpense += balancePart(t);
         }
-        else periodExpense += t.amount;
       }
     });
 
@@ -3530,19 +4323,14 @@
     }
     const curWeekTotalDistributed = autoDistRowsData.reduce((sum, r) => sum + r.amount, 0);
 
-    let totalSavedAllTime = 0;
-    // «Отложено» — всё, что не идёт на расходы периода: свои статьи и копилки
-    const savingPct = distBuckets().filter(b => b.id !== SPENDING_BUCKET).reduce((sum, b) => sum + (data.distPct[b.id] || 0), 0) +
-      getAutoGoals().reduce((sum, g) => sum + (g.pct || 0), 0);
-    data.transactions.forEach(t => {
-      if(t.type === 'income') totalSavedAllTime += (t.amount * savingPct) / 100;
-    });
-    totalSavedAllTime = Math.round(totalSavedAllTime);
-
     const spendingRow = autoDistRowsData.find(r => r.key === 'spending');
     const spendingShare = spendingRow ? spendingRow.amount : 0;
-    const carryOver = computeCarryOver(period, obligations, (data.distPct[SPENDING_BUCKET] || 0) / 100);
-    const currentWeekAvailable = carryOver + spendingShare - periodExpense - reserveShortfall;
+    const carry = computeCarryOver(period, obligations);
+    const carryOver = carry.left;
+    const currentWeekAvailable = Math.round((carryOver + spendingShare - periodExpense - reserveShortfall) * 100) / 100;
+    // «Отложено» — всё, что не ушло ни на обязательные платежи, ни на расходы: статьи и копилки
+    const totalSavedAllTime = Math.round(carry.saved + autoDistRowsData
+      .filter(r => r.key !== 'obligations' && r.key !== SPENDING_BUCKET).reduce((sum, r) => sum + r.amount, 0));
 
     const daysLeftInWeek = Math.max(1, period.daysLeft);
     let baseDaily = parseFloat(data.dailyLimit) || 0;
@@ -3550,8 +4338,8 @@
     let todaySpent = 0;
     data.transactions.forEach(t => {
       const tDate = new Date(t.date);
-      if(tDate.getDate() === currentDayNum && tDate.getMonth() === now.getMonth() && tDate.getFullYear() === now.getFullYear() && t.type === 'expense') {
-        todaySpent += t.amount;
+      if(tDate.getDate() === currentDayNum && tDate.getMonth() === now.getMonth() && tDate.getFullYear() === now.getFullYear() && t.type === 'expense' && !isSavingTx(t)) {
+        todaySpent += balancePart(t); // оплата из отложенного дневной лимит не тратит
       }
     });
 
@@ -3559,7 +4347,8 @@
     if(data.dailyLimit) {
       dailyAvailable = Math.max(0, baseDaily - todaySpent);
     } else {
-      baseDaily = Math.max(0, Math.round(currentWeekAvailable / daysLeftInWeek));
+      // Сегодняшние траты уже вычтены из остатка: возвращаем их, иначе они вычтутся дважды
+      baseDaily = Math.max(0, Math.round((currentWeekAvailable + todaySpent) / daysLeftInWeek));
       dailyAvailable = Math.max(0, baseDaily - todaySpent);
     }
 
@@ -3577,45 +4366,79 @@
 
     renderMainPage();
     renderProfile();
+    Motion.milestones(data);
+  }
+
+  function isObligationTx(t) { return t.type === 'expense' && (t.category === 'loan' || !!t.fromReserve); }
+
+  // Сколько из операции взято с баланса на траты. Остальное — отложенное заранее,
+  // отложенное с этой выплаты или взятое из копилки. Старые записи без пометок — целиком из резерва
+  function balancePart(t) {
+    if (!isObligationTx(t)) return t.amount;
+    if (typeof t.savedBefore !== 'number') return 0;
+    return Math.max(0, Math.round((t.amount - t.savedBefore - (Number(t.reservedNow) || 0) - (Number(t.savingsPart) || 0)) * 100) / 100);
+  }
+
+  function reservePart(t) {
+    return Math.max(0, t.amount - balancePart(t) - (Number(t.savingsPart) || 0));
+  }
+
+  // Начало периода, в котором появился первый доход: раньше откладывать было не с чего
+  function firstIncomePeriodStart() {
+    let first = null;
+    data.transactions.forEach(t => {
+      const d = new Date(t.date);
+      if (t.type === 'income' && !isNaN(d.getTime()) && (!first || d < first)) first = d;
+    });
+    return first ? startOfDay(getBudgetPeriod(first).start) : null;
+  }
+
+  // Процент «на расходы» меняют на будущее. Доходы прошлых периодов запоминают свой процент,
+  // иначе новая копилка задним числом забрала бы уже доступные деньги
+  function freezeSpendPct() {
+    const start = startOfDay(getBudgetPeriod().start);
+    const pct = Number(data.distPct[SPENDING_BUCKET]) || 0;
+    data.transactions.forEach(t => {
+      if (t.type === 'income' && typeof t.spendPct !== 'number' && new Date(t.date) < start) t.spendPct = pct;
+    });
   }
 
   /**
-   * Остаток прошлых периодов на расходы (может быть и минусом — перерасход переносится).
-   * Весь доход до текущего периода (I) минус оплаченные обязательные платежи (O) и то, что
-   * уже лежит в резерве под будущие платежи (S), делится по автораспределению; доля «Расходы»
-   * минус обычные траты тех периодов (E) и есть остаток. Считаем с периода первого дохода:
-   * траты, внесённые раньше любого дохода, не должны уводить бюджет в минус.
+   * Остаток прошлых периодов (left — на расходы, может быть и минусом; saved — отложено).
+   * Доход до текущего периода минус оплаченное из резерва и то, что лежит в резерве под
+   * будущие платежи, делится по автораспределению; из доли «Расходы» вычитаются траты с баланса.
+   * Считаем с периода первого дохода: более ранние траты не должны уводить бюджет в минус.
    */
-  function computeCarryOver(period, obligations, spendPct) {
+  function computeCarryOver(period, obligations) {
     const start = startOfDay(period.start);
-    let firstIncome = null;
-    data.transactions.forEach(t => {
-      const d = new Date(t.date);
-      if (t.type === 'income' && !isNaN(d.getTime()) && (!firstIncome || d < firstIncome)) firstIncome = d;
-    });
-    if (!firstIncome || firstIncome >= start) return 0;
-    const from = startOfDay(getBudgetPeriod(firstIncome).start);
+    const from = firstIncomePeriodStart();
+    if (!from || from >= start) return { left: 0, saved: 0 };
+    const nowPct = Number(data.distPct[SPENDING_BUCKET]) || 0;
 
-    let income = 0, obligationsPaid = 0, spent = 0;
+    let income = 0, incomeToSpend = 0, fromReserve = 0, spent = 0;
     data.transactions.forEach(t => {
       const d = new Date(t.date);
       if (isNaN(d.getTime())) return;
-      const isObligation = t.type === 'expense' && (t.category === 'loan' || t.fromReserve);
       if (d >= start) {
         // Платёж этого периода: отложенная заранее часть взята из прошлых доходов
-        if (isObligation && typeof t.savedBefore === 'number') obligationsPaid += Math.min(t.amount, t.savedBefore);
+        if (isObligationTx(t) && typeof t.savedBefore === 'number') fromReserve += Math.min(t.amount, t.savedBefore);
         return;
       }
       if (d < from) return;
-      if (t.type === 'income') income += t.amount;
-      else if (isObligation) obligationsPaid += t.amount - (Number(t.savingsPart) || 0);
-      else spent += t.amount;
+      if (t.type === 'income') {
+        income += t.amount;
+        incomeToSpend += t.amount * (typeof t.spendPct === 'number' ? t.spendPct : nowPct) / 100;
+      } else {
+        fromReserve += isObligationTx(t) ? reservePart(t) : 0;
+        spent += balancePart(t);
+      }
     });
-    const inReserve = obligations.reduce((sum, o) => sum + (o.paidThisPeriod ? 0 : (o.plan.saved || 0)), 0);
-    const distributable = income - obligationsPaid - inReserve;
+    const inReserve = obligations.reduce((sum, o) => sum + (o.plan.saved || 0) + (o.later ? o.later.saved : 0), 0);
+    const distributable = income - fromReserve - inReserve;
+    const spendPct = income > 0 ? incomeToSpend / income : nowPct / 100;
     // Если обязательные съели больше дохода, нехватка целиком ложится на расходы
     const share = distributable >= 0 ? distributable * spendPct : distributable;
-    return Math.round(share - spent);
+    return { left: Math.round((share - spent) * 100) / 100, saved: Math.max(0, distributable) * (1 - spendPct) };
   }
 
   // Расшифровка главной суммы: из чего она сложилась
@@ -3636,9 +4459,11 @@
   }
 
   // ===== UI RENDERERS =====
+  let opsShown = 15; // сколько операций показано на Главной
+
   function renderMainPage() {
     const wa = document.getElementById('week-available');
-    wa.innerHTML = `${globalCalc.currentWeekAvailable.toLocaleString()} <span>₽</span>`;
+    Motion.flow(wa, `${globalCalc.currentWeekAvailable.toLocaleString()} <span>₽</span>`);
 
     const period = globalCalc.period || getBudgetPeriod();
     document.getElementById('budget-period-label').textContent = `${period.label} · ${formatShortDate(period.start)}–${formatShortDate(period.end)}`;
@@ -3662,11 +4487,11 @@
       badge.classList.add('over');
     }
 
-    document.getElementById('stat-week-income').textContent = `${globalCalc.curWeekIncome.toLocaleString()} ₽`;
-    document.getElementById('stat-week-expense').textContent = `${globalCalc.curWeekExpense.toLocaleString()} ₽`;
+    Motion.flow(document.getElementById('stat-week-income'), `${globalCalc.curWeekIncome.toLocaleString()} ₽`);
+    Motion.flow(document.getElementById('stat-week-expense'), `${globalCalc.curWeekExpense.toLocaleString()} ₽`);
 
-    document.getElementById('daily-available').textContent = `${globalCalc.dailyAvailable.toLocaleString()} ₽`;
-    document.getElementById('daily-spent').textContent = `${globalCalc.todaySpent.toLocaleString()} ₽`;
+    Motion.flow(document.getElementById('daily-available'), `${globalCalc.dailyAvailable.toLocaleString()} ₽`);
+    Motion.flow(document.getElementById('daily-spent'), `${globalCalc.todaySpent.toLocaleString()} ₽`);
     document.getElementById('daily-footer-left').textContent = `Базовый лимит: ${globalCalc.baseDaily.toLocaleString()} ₽`;
     document.getElementById('daily-footer-right').textContent =
       (period.type === 'daily')
@@ -3677,12 +4502,12 @@
     if(globalCalc.baseDaily > 0) {
       let pct = (globalCalc.todaySpent / globalCalc.baseDaily) * 100;
       if(pct > 100) pct = 100;
-      fill.style.width = `${pct}%`;
+      fill.style.transform = `translateX(${pct - 100}%)`;
       fill.className = 'daily-progress-fill';
       if(pct >= 90) fill.classList.add('danger');
       else if(pct >= 65) fill.classList.add('warning');
     } else {
-      fill.style.width = '0%';
+      fill.style.transform = 'translateX(-100%)';
     }
 
     renderObligationsCard();
@@ -3695,7 +4520,7 @@
       const d = document.createElement('div');
       d.className = 'auto-dist-row';
       d.innerHTML = `
-        <div class="name">${r.icon} ${r.name}</div>
+        <div class="name">${escapeHtml(r.icon)} ${escapeHtml(r.name)}</div>
         <div class="pct">${r.pct === null ? 'резерв' : r.pct + '%'}</div>
         <div class="amount">${r.amount.toLocaleString()} ₽</div>
       `;
@@ -3717,20 +4542,25 @@
       const b = document.createElement('div');
       b.className = 'badge';
       if(s.num === globalCalc.currentWeek.num) b.style.borderColor = 'var(--orange)';
-      b.textContent = `Н${s.num}: +${s.income} / -${s.expense}`;
+      b.textContent = `Н${s.num}: +${rub(s.income)} / −${rub(s.expense)}`;
       badgeBox.appendChild(b);
     });
 
     const opsBox = document.getElementById('main-ops-list');
-    opsBox.innerHTML = '';
+    const opsRows = document.createDocumentFragment();
 
-    const lastOps = [...data.transactions].reverse().slice(0, 15);
+    const sortedOps = data.transactions.map((t, i) => ({ t, i, d: startOfDay(new Date(t.date)).getTime() || 0 }))
+      .sort((a, b) => b.d - a.d || b.i - a.i).map(x => x.t); // новые сверху, внутри дня — по порядку ввода
+    const lastOps = sortedOps.slice(0, opsShown);
     if(lastOps.length === 0) {
-      opsBox.innerHTML = `<div class="ops-empty">Операций пока нет. Нажмите Расход или Доход ниже, чтобы добавить первую транзакцию.</div>`;
+      const empty = document.createElement('div');
+      opsRows.appendChild(empty);
+      empty.outerHTML = `<div class="ops-empty">Операций пока нет. Нажмите Расход или Доход ниже, чтобы добавить первую транзакцию.</div>`;
     } else {
       lastOps.forEach(t => {
         const item = document.createElement('div');
         item.className = 'expense-item';
+        item.dataset.tx = t.id;
         item.onclick = () => openEditOps(t.id);
         item.setAttribute('role', 'button');
         item.tabIndex = 0;
@@ -3742,21 +4572,41 @@
         const found = allCats.find(c => c.id === t.category);
         if(found) { icon = found.icon; catName = found.name; }
 
-        const amtText = t.type === 'income' ? `+${t.amount} ₽` : `-${t.amount} ₽`;
+        const amtText = (t.type === 'income' ? '+' : '−') + rub(t.amount);
         const amtClass = t.type === 'income' ? 'positive' : 'negative';
         const dStr = new Date(t.date).toLocaleDateString('ru-RU', {day:'numeric', month:'short'});
 
         item.innerHTML = `
-          <div class="expense-icon">${icon}</div>
+          <div class="expense-icon">${escapeHtml(icon)}</div>
           <div class="expense-info">
-            <div class="name">${t.name || catName}</div>
-            <div class="cat">${catName} • ${dStr}</div>
+            <div class="name">${escapeHtml(t.name || catName)}</div>
+            <div class="cat">${escapeHtml(catName)} • ${dStr}</div>
           </div>
           <div class="expense-amount ${amtClass}">${amtText}</div>
         `;
-        opsBox.appendChild(item);
+        opsRows.appendChild(item);
       });
+      if (sortedOps.length > opsShown) {
+        const more = document.createElement('button');
+        more.type = 'button';
+        more.className = 'ops-more';
+        more.textContent = `Показать ещё (${sortedOps.length - opsShown})`;
+        more.onclick = () => { opsShown += 30; renderMainPage(); };
+        opsRows.appendChild(more);
+      }
     }
+
+    // Те же строки не пересобираем: повторный пересчёт не должен обрывать движение
+    const opsSig = [...opsRows.children].map(x => (x.dataset.tx || '') + x.innerHTML).join('');
+    if (opsBox._sig === opsSig) return;
+    opsBox._sig = opsSig;
+    const keyOf = el => el.dataset.tx;
+    const alive = new Set(data.transactions.map(t => String(t.id)));
+    const newest = data.transactions.length ? String(data.transactions[data.transactions.length - 1].id) : '';
+    const snap = Motion.listSnap(opsBox, '.expense-item', keyOf);
+    opsBox.innerHTML = '';
+    opsBox.appendChild(opsRows);
+    Motion.listPlay(opsBox, '.expense-item', keyOf, snap, { isGone: id => !alive.has(id), isNew: id => id === newest });
   }
 
   // ===== МЕСЯЦЫ: ИТОГИ, СРАВНЕНИЕ, ГРАФИКИ =====
@@ -3819,7 +4669,7 @@
       const day = new Date().getDate();
       const a = spentByDay(cur, day), b = spentByDay(prev, day);
       const diff = a - b;
-      if (Math.abs(diff) < 1) return { tone: 'none', text: `К ${day} ${MONTHS_GEN[cur.m]} потрачено столько же, сколько к ${day} ${MONTHS_GEN[prev.m]}` };
+      if (Math.abs(diff) < 1) return { tone: 'none', text: `К ${day} ${MONTHS_GEN[cur.m]} потрачено столько же, сколько к ${Math.min(day, prev.days)} ${MONTHS_GEN[prev.m]}` };
       // Стрелка — куда сдвинулись траты, цвет — хорошо это или плохо
       return diff < 0
         ? { tone: 'good', icon: ICON_DOWN, text: `К ${day} числу потрачено на ${rub(-diff)} меньше, чем в ${monthPrep(prev.m)}` }
@@ -3839,6 +4689,7 @@
     viewMonthOffset = Math.min(0, Math.max(-23, viewMonthOffset + delta));
     if (document.getElementById('page-analytics').classList.contains('active')) updateAnalyticsPage();
     else updateMonthPage();
+    Motion.nudge([...document.querySelectorAll('.page.active .mnav-title'), document.getElementById('analytics-cats-list')], delta);
   }
 
   function syncMonthNav() {
@@ -3850,19 +4701,9 @@
     document.querySelectorAll('.mnav-btn[data-mnav="-1"]').forEach(b => { b.disabled = !hasEarlier; });
   }
 
-  // Плавный счёт числа при появлении (кроме «уменьшить движение»)
+  // Число перетекает из прежнего значения; в странице сразу стоит настоящее (Motion.flow)
   function countUp(el, value, format) {
-    const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    cancelAnimationFrame(el._raf);
-    if (reduce) { el.textContent = format(value); return; }
-    const start = performance.now(), dur = 700;
-    const step = now => {
-      const p = Math.min(1, (now - start) / dur);
-      const e = 1 - Math.pow(1 - p, 4);
-      el.textContent = format(value * e);
-      if (p < 1) el._raf = requestAnimationFrame(step);
-    };
-    el._raf = requestAnimationFrame(step);
+    Motion.flow(el, format(value), { key: 'count:' + el.id, cascade: true });
   }
 
   function updateMonthPage() {
@@ -3886,9 +4727,9 @@
     vEl.className = 'verdict ' + v.tone;
     vEl.innerHTML = (v.icon || ICON_EQ) + `<span>${v.text}</span>`;
 
-    document.getElementById('month-grid-income').textContent = rub(Math.round(cur.income));
-    document.getElementById('month-grid-expense').textContent = rub(Math.round(cur.spent));
-    document.getElementById('month-grid-saved').textContent = rub(Math.round(cur.saved));
+    Motion.flow(document.getElementById('month-grid-income'), rub(Math.round(cur.income)));
+    Motion.flow(document.getElementById('month-grid-expense'), rub(Math.round(cur.spent)));
+    Motion.flow(document.getElementById('month-grid-saved'), rub(Math.round(cur.saved)));
 
     renderMonthBars();
     renderPaceChart(cur, prev, isCurrent);
@@ -3933,7 +4774,18 @@
       svg += '</g>';
     });
     svg += `<line class="viz-base" x1="${padL}" x2="${W - padR}" y1="${padT + plotH}" y2="${padT + plotH}"/></svg>`;
+    // Сменили только выбранный месяц: столбцы стоят на месте, переезжает подсветка
+    const barsSig = JSON.stringify(months.map(x => [x.m, x.income, x.spent]));
+    const oldSel = !pageEntering && box._sig === barsSig && box.querySelector('.viz-sel');
+    const fromX = oldSel ? Number(oldSel.getAttribute('x')) : 0;
+    box._sig = barsSig;
+    box.classList.toggle('is-still', !!oldSel);
     box.innerHTML = svg + '<div class="viz-tip" hidden></div>';
+    const newSel = box.querySelector('.viz-sel');
+    if (oldSel && newSel && !prefersReducedMotion()) {
+      newSel.animate([{ transform: `translateX(${fromX - Number(newSel.getAttribute('x'))}px)` }, { transform: 'none' }],
+        { duration: 300, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' });
+    }
 
     const tip = box.querySelector('.viz-tip');
     box.querySelectorAll('.viz-col').forEach(g => {
@@ -3955,7 +4807,7 @@
       g.addEventListener('pointerleave', hide);
       g.addEventListener('focus', show);
       g.addEventListener('blur', hide);
-      const open = () => { if (x.k !== viewMonthOffset) { viewMonthOffset = x.k; updateMonthPage(); } };
+      const open = () => { if (x.k !== viewMonthOffset) shiftViewMonth(x.k - viewMonthOffset); };
       g.addEventListener('click', open);
       g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
     });
@@ -4121,7 +4973,7 @@
     }
     const diffTotal = cur.spent - (viewMonthOffset === 0 ? spentByDay(prev, new Date().getDate()) : prev.spent);
     totalBox.innerHTML = `<div class="v" id="an-total-v">${rub(Math.round(cur.spent))}</div>
-      <div class="l">траты за ${viewMonthOffset === 0 ? 'месяц пока' : 'месяц'}${prev.spent ? ` · ${diffTotal > 0 ? 'больше' : 'меньше'}, чем ${viewMonthOffset === 0 ? 'к этому числу в ' + monthPrep(p.m) : 'в ' + monthPrep(p.m)}, на ${rub(Math.abs(Math.round(diffTotal)))}` : ''}</div>`;
+      <div class="l">траты за ${viewMonthOffset === 0 ? 'месяц пока' : 'месяц'}${!prev.spent ? '' : Math.abs(diffTotal) < 1 ? ` · столько же, сколько ${viewMonthOffset === 0 ? 'к этому числу ' : ''}в ${monthPrep(p.m)}` : ` · ${diffTotal > 0 ? 'больше' : 'меньше'}, чем ${viewMonthOffset === 0 ? 'к этому числу в ' + monthPrep(p.m) : 'в ' + monthPrep(p.m)}, на ${rub(Math.abs(Math.round(diffTotal)))}`}</div>`;
     countUp(document.getElementById('an-total-v'), cur.spent, v => rub(Math.round(v)));
 
     const known = new Set(CATS_EXPENSE.map(c => c.id));
@@ -4140,7 +4992,7 @@
           : `<div class="cat-delta ${diff > 0 ? 'up' : 'down'}">${diff > 0 ? ICON_UP : ICON_DOWN}<span>${diff > 0 ? 'больше' : 'меньше'} на ${rub(Math.abs(Math.round(diff)))}, чем в ${monthPrep(p.m)}</span></div>`;
       }
       return `<div class="month-stat-row cat-row">
-        <div class="label"><span>${c.icon}</span> ${escapeHtml(c.name)} <span class="cat-pct">${pct}%</span></div>
+        <div class="label"><span>${escapeHtml(c.icon)}</span> ${escapeHtml(c.name)} <span class="cat-pct">${pct}%</span></div>
         <div class="value">${rub(Math.round(amt))}</div>
         <div class="cat-share" aria-hidden="true"><i style="transform:scaleX(${amt / cur.spent});--i:${i}"></i></div>
         ${delta}
@@ -4151,7 +5003,7 @@
   function updateGoalsPage() {
     renderLoans();
     const container = document.getElementById('goals-list-container');
-    container.innerHTML = '';
+    container.innerHTML = data.goals.length ? '' : '<div class="empty-hint">Копилок пока нет. Создайте первую — покажем, когда накопите.</div>';
 
     data.goals.forEach(g => {
       let pct = g.target > 0 ? Math.round((g.current / g.target) * 100) : 100;
@@ -4161,13 +5013,9 @@
       card.className = 'goal-card';
       card.id = `goal-card-${g.id}`;
 
-      const sandTopHeight = 45 * (1 - (pct/100));
-      const sandBottomHeight = 45 * (pct/100);
-      const sandBottomY = 105 - sandBottomHeight;
-
       card.innerHTML = `
         <div class="goal-card-header">
-          <div class="goal-name">⏳ ${g.name}</div>
+          <div class="goal-name">⏳ ${escapeHtml(g.name)}</div>
           <button class="btn-delete-all" style="font-size:11px;" onclick="deleteGoal('${g.id}')">Удалить</button>
         </div>
 
@@ -4176,21 +5024,27 @@
             <div class="bills-container" id="bills-container-${g.id}"></div>
 
             <svg class="hourglass-svg" id="hourglass-svg-${g.id}" viewBox="0 0 100 120" width="100%" height="100%">
+              <defs>
+                <clipPath id="glass-top-${g.id}"><path d="M23,13 L77,13 L74,22 L53,56 V60 H47 V56 L26,22 Z"/></clipPath>
+                <clipPath id="glass-bot-${g.id}"><path d="M47,58 H53 V64 L74,98 L77,107 H23 L26,98 L47,64 Z"/></clipPath>
+                <linearGradient id="sand-${g.id}" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#E8650A"/><stop offset=".42" stop-color="#FFA142"/><stop offset="1" stop-color="#D95A05"/></linearGradient>
+              </defs>
               <path d="M20,10 L80,10 L80,20 L55,55 L55,65 L80,100 L80,110 L20,110 L20,100 L45,65 L45,55 L20,20 Z" fill="none" stroke="#4D9BFF" stroke-width="3" stroke-linejoin="round"/>
               <path d="M23,13 L77,13 L74,22 L53,56 L53,64 L74,98 L77,107 L23,107 L26,98 L47,64 L47,56 L26,22 Z" fill="rgba(47,123,255,0.08)" stroke="rgba(77,155,255,0.35)" stroke-width="1"/>
 
-              <path d="M25,15 L75,15 L72,24 L50,57 L28,24 Z" fill="#FFA142" opacity="0.85" style="transform: scaleY(${1 - (pct/100)}); transform-origin: 50px 57px;"/>
+              <g clip-path="url(#glass-top-${g.id})"><path class="sand-top" d="M10,0 Q50,5 90,0 V60 H10 Z" fill="url(#sand-${g.id})" opacity="0.9" style="transform: translateY(${Motion.sandTop(pct)}px);"/></g>
 
-              <line id="sand-stream-${g.id}" x1="50" y1="57" x2="50" y2="105" stroke="#FF7A1A" stroke-width="2" stroke-dasharray="3,3" style="display:none;"/>
+              <line id="sand-stream-${g.id}" class="sand-stream" x1="50" y1="57" x2="50" y2="105" stroke="#FFA142" stroke-width="1.8" style="display:none;"/>
 
-              <path d="M25,105 L75,105 L72,96 L50,63 L28,96 Z" fill="#FF7A1A" style="transform: scaleY(${pct/100}); transform-origin: 50px 105px;"/>
+              <g clip-path="url(#glass-bot-${g.id})"><path class="sand-bot" d="M8,11 Q36,8 50,0 Q64,8 92,11 V70 H8 Z" fill="url(#sand-${g.id})" style="transform: translateY(${Motion.sandBottom(pct)}px);"/></g>
+              <path d="M29.5,18 L33,25 L46,46 M31,97 L46,75" fill="none" stroke="rgba(234,240,255,.28)" stroke-width="2" stroke-linecap="round"/>
             </svg>
           </div>
           <div class="goal-percentage">${pct}%</div>
         </div>
 
         <div class="goal-amounts">
-          <div>Накоплено: <span class="current">${g.current.toLocaleString()} ₽</span></div>
+          <div>Накоплено: <span class="current" data-flow="goal:${g.id}">${g.current.toLocaleString()} ₽</span></div>
           <div>Цель: <span class="target">${g.target.toLocaleString()} ₽</span></div>
         </div>
 
@@ -4207,11 +5061,12 @@
       `;
       container.appendChild(card);
     });
+    Motion.refresh(container);
   }
 
-  function recordGoalDeposit(goal, amount, source) {
+  function recordGoalDeposit(goal, amount, source, txId, date) {
     if (!Array.isArray(goal.deposits)) goal.deposits = [];
-    goal.deposits.push({ amount: Number(amount) || 0, date: new Date().toISOString(), source: source || 'manual' });
+    goal.deposits.push({ amount: Number(amount) || 0, date: date || new Date().toISOString(), source: source || 'manual', ...(txId ? { txId } : {}) });
     if (goal.deposits.length > 300) goal.deposits = goal.deposits.slice(-300);
   }
 
@@ -4223,15 +5078,18 @@
     return Math.max(0, income + amount - reserve) - Math.max(0, income - reserve);
   }
 
-  function distributeIncome(amount) {
+  function distributeIncome(amount, txId) {
     const net = distributablePart(amount);
+    const shares = [];
     getAutoGoals().forEach(g => {
       const amt = Math.round((net * (Number(g.pct) || 0)) / 100);
       if (amt > 0) {
-        g.current += amt;
-        recordGoalDeposit(g, amt, 'auto');
+        moveGoal(g.id, amt);
+        recordGoalDeposit(g, amt, 'auto', txId);
+        shares.push({ goalId: g.id, amount: amt });
       }
     });
+    return shares; // хранится в доходе, чтобы удаление вернуло всё как было
   }
 
   // ===== ПРОГНОЗ НАКОПЛЕНИЙ =====
@@ -4469,7 +5327,7 @@
    */
   function occurrencesInMonth(mp, year, month) {
     const n = mp.days.length;
-    const per = Math.floor(mp.amount / n);
+    const per = mp.amount >= n ? Math.floor(mp.amount / n) : Math.floor(mp.amount / n * 100) / 100;
     const lastAmount = Math.round((mp.amount - per * (n - 1)) * 100) / 100;
     const byDate = new Map();
     mp.days.forEach((day, i) => {
@@ -4485,7 +5343,7 @@
   // Ближайший неоплаченный взнос (может быть в прошлом — тогда просрочен) и предыдущий срок
   function mandatoryNext(mp) {
     const start = startOfDay(parseIso(mp.startDate));
-    const paid = new Set(mp.payments.map(p => p.due));
+    const paid = new Set(mp.payments.flatMap(p => [p.due, ...(p.also || [])]));
     let prev = null;
     for (let k = 0; k < 600; k++) {
       for (const occ of occurrencesInMonth(mp, start.getFullYear(), start.getMonth() + k)) {
@@ -4505,8 +5363,23 @@
   // Откуда начинается накопление: со следующей выплаты после прошлого срока,
   // но не раньше, чем платёж (или кредит) появился в приложении
   function cycleStartDate(prevDue, startDate) {
-    if (!prevDue || prevDue < startDate) return startDate;
-    return getBudgetPeriod(prevDue).nextPayout;
+    const first = firstIncomePeriodStart() || startOfDay(getBudgetPeriod().start);
+    const from = !prevDue || prevDue < startDate ? startDate : getBudgetPeriod(prevDue).nextPayout;
+    return from < first ? first : from;
+  }
+
+  // С какого дня на платёж вообще могли откладывать
+  function reserveSince(startDate) {
+    const first = firstIncomePeriodStart() || startOfDay(getBudgetPeriod().start);
+    return startDate < first ? first : startDate;
+  }
+
+  // Когда кредит появился в приложении (у старых записей время есть в id); до этого по нему не откладывали
+  function loanAddedAt(loan) {
+    const issue = parseIso(loan.issueDate);
+    const m = String(loan.id).match(/^loan-(\d{13})$/);
+    const added = loan.addedAt ? new Date(loan.addedAt) : m ? new Date(Number(m[1])) : null;
+    return added && !isNaN(added.getTime()) && startOfDay(added) > issue ? startOfDay(added) : issue;
   }
 
   /**
@@ -4516,9 +5389,19 @@
    *   share   — сколько заморозить в текущем периоде,
    *   saved   — сколько уже должно быть отложено с прошлых выплат.
    */
-  function reservePlan(amount, due, cycleStart, today) {
+  function reservePlan(amount, due, cycleStart, today, since) {
     amount = Math.round((Number(amount) || 0) * 100) / 100;
-    if (due < today) return { overdue: true, periods: 1, index: 1, share: amount, saved: 0, amount };
+    if (due < today) {
+      // Срок прошёл, но деньги уже копились: отложенное остаётся отложенным
+      const current = startOfDay(getBudgetPeriod(today).start);
+      let saved = 0;
+      if (due < current && (since || cycleStart) <= due) saved = amount; // свой период прошёл — отложено целиком
+      else if (cycleStart <= due) {
+        const plan = reservePlan(amount, due, cycleStart, due);
+        saved = plan.saved;
+      }
+      return { overdue: true, periods: 1, index: 1, share: Math.round((amount - saved) * 100) / 100, saved, amount };
+    }
 
     const periods = [];
     let p = getBudgetPeriod(cycleStart);
@@ -4540,9 +5423,13 @@
 
   function obligationFromLoan(loan, p, state, today, prevDue) {
     const due = parseIso(p.due);
-    const plan = state.kind === 'overdue'
-      ? { overdue: true, periods: 1, index: 1, share: state.due, saved: 0, amount: state.due }
-      : reservePlan(state.due, due, cycleStartDate(prevDue, parseIso(loan.issueDate)), today);
+    // Пени и проценты за просрочку заранее не копились — их добираем с текущей выплаты
+    const base = state.kind === 'overdue' ? Math.min(state.due, Number(p.amount) || 0) : state.due;
+    const plan = reservePlan(base, due, cycleStartDate(prevDue, loanAddedAt(loan)), today, reserveSince(loanAddedAt(loan)));
+    if (state.kind === 'overdue') {
+      plan.share = Math.round((state.due - plan.saved) * 100) / 100;
+      plan.amount = state.due;
+    }
     return {
       kind: 'loan', id: loan.id, n: p.n, name: loan.name, icon: '💳', categoryName: 'Кредит',
       due, amount: state.due, state, plan, sub: `платёж №${p.n}` + (state.kind === 'overdue' ? ` · пени ${rub(state.penalty)}` : '')
@@ -4551,19 +5438,29 @@
 
   function obligationFromMandatory(mp, today) {
     const { due, amount, prev } = mandatoryNext(mp);
-    const plan = reservePlan(amount, due, cycleStartDate(prev, parseIso(mp.startDate)), today);
+    const plan = reservePlan(amount, due, cycleStartDate(prev, parseIso(mp.startDate)), today, reserveSince(parseIso(mp.startDate)));
     const daysTo = daysBetween(today, due);
     const state = due < today
       ? { kind: 'overdue', days: -daysTo, due: amount }
       : { kind: daysTo <= 7 ? 'soon' : 'future', daysTo, due: amount };
     const cat = mandatoryCategory(mp.category);
     const period = getBudgetPeriod(today);
+    // Остальные неоплаченные сроки до выплаты: деньги на них тоже уже заняты
+    const later = { count: 0, amount: 0, share: 0, saved: 0 };
+    const sim = { ...mp, payments: mp.payments.concat({ due: isoDate(due) }) };
+    for (let x = mandatoryNext(sim); x.due > due && x.due <= startOfDay(period.end) && later.count < 60; x = mandatoryNext(sim)) {
+      const pl = reservePlan(x.amount, x.due, cycleStartDate(x.prev, parseIso(mp.startDate)), today, reserveSince(parseIso(mp.startDate)));
+      later.count++;
+      later.amount += x.amount; later.share += pl.share; later.saved += pl.saved;
+      sim.payments.push({ due: isoDate(x.due) });
+    }
     const lastPaid = mp.payments[mp.payments.length - 1];
     // Пока есть просроченный срок, платёж не «оплачен»: иначе просрочка прячется за зелёной плашкой
-    const paidThisPeriod = state.kind !== 'overdue' && lastPaid && isWithinPeriod(new Date(lastPaid.paidAt), period) ? lastPaid : null;
+    // Если следующий срок — тоже до выплаты, его надо оплатить сейчас, а не прятать за «Оплачено»
+    const paidThisPeriod = due > startOfDay(period.end) && lastPaid && isWithinPeriod(new Date(lastPaid.paidAt), period) ? lastPaid : null;
     return {
       kind: 'custom', id: mp.id, name: mp.name, icon: cat.icon, categoryName: cat.name,
-      due, amount, state, plan, paidThisPeriod,
+      due, amount, state, plan, paidThisPeriod, later,
       sub: mp.days.length > 1 ? `${cat.name} · ${rub(mp.amount)} в мес.` : cat.name
     };
   }
@@ -4571,6 +5468,7 @@
   // Все обязательные платежи: кредиты (ближайший + просроченные) и свои регулярные
   function getObligations(today) {
     const list = [];
+    const periodEnd = startOfDay(getBudgetPeriod(today).end);
     (data.loans || []).forEach(loan => {
       let upcomingAdded = false;
       loan.schedule.forEach((p, idx) => {
@@ -4579,7 +5477,7 @@
         const prevDue = idx > 0 ? parseIso(loan.schedule[idx - 1].due) : null;
         if (state.kind === 'overdue') {
           list.push(obligationFromLoan(loan, p, state, today, prevDue));
-        } else if (!upcomingAdded) {
+        } else if (!upcomingAdded || parseIso(p.due) <= periodEnd) { // все части до выплаты резервируем сразу
           list.push(obligationFromLoan(loan, p, state, today, prevDue));
           upcomingAdded = true;
         }
@@ -4591,7 +5489,7 @@
 
   // Резерв текущего периода — сумма долей, которые нужно заморозить с этой выплаты
   function getObligationsReserve(obligations, period) {
-    return Math.round(obligations.reduce((s, o) => s + o.plan.share, 0));
+    return Math.round(obligations.reduce((s, o) => s + o.plan.share + (o.later ? o.later.share : 0), 0) * 100) / 100;
   }
 
   // «с этой недели», «с этой выплаты» — под схему дохода пользователя
@@ -4611,7 +5509,7 @@
         ? `${paidText} · ещё не оплачен срок ${formatShortDate(o.due)}`
         : `${paidText} · следующий срок ${formatShortDate(o.due)}`;
     }
-    if (p.overdue) return `Срок прошёл — сумма отложена целиком. Уже платили? Нажмите «Уже оплачено»`;
+    if (p.overdue) return (p.saved >= p.amount ? 'Срок прошёл — деньги отложены.' : 'Срок прошёл — откладываем недостающее с этой выплаты.') + ' Уже платили? Нажмите «Уже оплачено»';
     if (p.share <= 0) return `Копить начнём со следующей выплаты`;
     if (p.share >= p.amount) return `Отложить всю сумму ${periodSourceLabel()}`;
     return `Отложить <strong>${rub(p.share)}</strong> из ${rub(p.amount)} ${periodSourceLabel()}`;
@@ -4621,8 +5519,10 @@
 
   function renderObligationsCard() {
     const obligations = globalCalc.obligations || [];
-    document.getElementById('obligations-reserve').textContent = `Резерв ${rub(globalCalc.obligationsReserve)}`;
+    Motion.flow(document.getElementById('obligations-reserve'), `Резерв ${rub(globalCalc.obligationsReserve)}`);
     const list = document.getElementById('obligations-list');
+    const obKey = el => el.dataset.ob;
+    const snap = Motion.listSnap(list, '.ob-row', obKey);
 
     if (obligations.length === 0) {
       list.innerHTML = `
@@ -4630,6 +5530,7 @@
           <div class="ob-empty-title">Ничего не забудете оплатить</div>
           <div class="ob-empty-text">Добавьте ЖКХ, подписки, кружки детей — приложение само отложит деньги к сроку с каждой выплаты.</div>
         </div>`;
+      Motion.listPlay(list, '.ob-row', obKey, snap);
       return;
     }
 
@@ -4664,17 +5565,23 @@
             </div>
           </div>
           <div class="ob-progress" aria-hidden="true">
-            <div class="ob-saved" style="transform:scaleX(${savedFrac})"></div>
+            <div class="ob-saved" data-fill="ob:${o.kind}:${o.id}" data-pct="${savedFrac * 100}"></div>
             <div class="ob-share" style="left:${savedFrac * 100}%;transform:scaleX(${shareFrac / Math.max(0.0001, 1 - savedFrac)});width:${(1 - savedFrac) * 100}%"></div>
             <div class="ob-done"></div>
           </div>
           <div class="ob-foot">
-            <div class="ob-plan">${obligationPlanText(o)}</div>
+            <div class="ob-plan">${obligationPlanText(o)}${o.later && o.later.count ? `<br>И ещё ${o.later.count} ${plural(o.later.count, 'неоплаченный срок', 'неоплаченных срока', 'неоплаченных сроков')}: ${rub(o.later.amount)}` : ''}</div>
             <div class="ob-actions-gap">${action}</div>
           </div>
         </div>`;
     }).join('');
     justAddedObligationId = null;
+    Motion.listPlay(list, '.ob-row', obKey, snap, {
+      onStay: (el, was, wait) => {
+        if (el.classList.contains('is-paid') && !was.classList.contains('is-paid')) Motion.sweep(el.querySelector('.ob-done'), wait);
+      }
+    });
+    Motion.refresh(list);
   }
 
   // «Оплатить»: короткая анимация подтверждения, затем запись расхода
@@ -4743,11 +5650,14 @@
     const mp = data.mandatoryPayments.find(x => x.id === id);
     const last = mp && mp.payments[mp.payments.length - 1];
     if (!last) return;
-    mp.payments.pop();
-    data.transactions = data.transactions.filter(t => t.id !== last.txId);
-    saveSilently();
-    recalculateEverything();
-    showToast('Оплата отменена');
+    withUndo(() => {
+      rollbackTx(last.txId);
+      mp.payments.pop();
+      data.transactions = data.transactions.filter(t => t.id !== last.txId);
+      saveSilently();
+      recalculateEverything();
+      showToast('Оплата отменена');
+    });
   }
 
   // Удалили операцию в истории — платёж снова считается неоплаченным
@@ -4879,13 +5789,13 @@
     const today = startOfDay(new Date());
     const existing = editingMandatoryId && data.mandatoryPayments.find(x => x.id === editingMandatoryId);
     const draft = {
-      days: f.days, amount: f.amount, payments: existing ? existing.payments : [],
-      startDate: existing ? existing.startDate : isoDate(today)
+      days: f.days, amount: f.amount, payments: existing ? remapPayments(existing, f.days, f.amount) : [],
+      startDate: existing ? remapStart(existing, f.days) : isoDate(today)
     };
     const next = mandatoryNext(draft);
     const plan = reservePlan(next.amount, next.due, cycleStartDate(next.prev, parseIso(draft.startDate)), today);
     const days = daysBetween(today, next.due);
-    const when = days === 0 ? 'сегодня' : `через ${days} ${plural(days, 'день', 'дня', 'дней')}`;
+    const when = days === 0 ? 'сегодня' : days < 0 ? `просрочено на ${-days} ${plural(-days, 'день', 'дня', 'дней')}` : `через ${days} ${plural(days, 'день', 'дня', 'дней')}`;
     const split = f.days.length > 1
       ? `${f.days.length} ${plural(f.days.length, 'взнос', 'взноса', 'взносов')} в месяц — ${mandatoryDaysLabel(f.days)}, примерно по ${rub(Math.floor(f.amount / f.days.length))}.<br>`
       : '';
@@ -4896,13 +5806,53 @@
     box.innerHTML = `${split}Ближайшее списание — <strong>${rub(next.amount)}</strong>, ${formatLongDate(next.due)} (${when}).<br>${how}`;
   }
 
+  // Дни списания поменяли: оплаты переезжают на новые дни того же месяца (первая — на первый день и т. д.).
+  // Поэтому закрытое не становится просроченным, а удаление оплаты честно возвращает её срок.
+  // Месяц был оплачен целиком — последняя оплата закрывает и лишние новые дни (also)
+  function remapPayments(mp, days, amount) {
+    if (days.join() === mp.days.join()) return mp.payments;
+    const start = startOfDay(parseIso(mp.startDate));
+    const daysOf = (x, month) => {
+      const d = parseIso(month + '-01');
+      return occurrencesInMonth(x, d.getFullYear(), d.getMonth()).filter(o => o.date >= start).map(o => isoDate(o.date));
+    };
+    const closed = new Set(mp.payments.flatMap(x => [x.due, ...(x.also || [])]));
+    const byMonth = {};
+    mp.payments.forEach(x => (byMonth[x.due.slice(0, 7)] = byMonth[x.due.slice(0, 7)] || []).push(x));
+    const moved = new Map();
+    Object.entries(byMonth).forEach(([month, list]) => {
+      const next = daysOf({ days, amount }, month);
+      const full = daysOf(mp, month).every(d => closed.has(d));
+      list.sort((x, y) => x.due.localeCompare(y.due)).forEach((x, i) => {
+        const y = { ...x, due: next[i] || x.due };
+        delete y.also;
+        if (full && i === list.length - 1 && next.length > list.length) y.also = next.slice(list.length);
+        moved.set(x, y);
+      });
+    });
+    return mp.payments.map(x => moved.get(x));
+  }
+
+  // В месяце добавления срока по старым дням не было, а платёж уже оплачивали:
+  // новый день не должен задним числом создать в этом месяце долг
+  function remapStart(mp, days) {
+    if (days.join() === mp.days.join() || !mp.payments.length) return mp.startDate;
+    const d = startOfDay(parseIso(mp.startDate));
+    const had = occurrencesInMonth(mp, d.getFullYear(), d.getMonth()).some(o => o.date >= d);
+    return had ? mp.startDate : isoDate(new Date(d.getFullYear(), d.getMonth() + 1, 1));
+  }
+
   function saveMandatory() {
+    if (!modalReady('add-payment')) return;
     const f = readMandatoryForm();
     if (!f.name) { shakeField('mp-name'); return; }
     if (!f.valid) { shakeField(!(f.amount > 0 && f.amount <= MANDATORY_MAX_AMOUNT) ? 'mp-amount' : 'mp-day'); return; }
 
     if (editingMandatoryId) {
       const mp = data.mandatoryPayments.find(x => x.id === editingMandatoryId);
+      const startDate = remapStart(mp, f.days);
+      mp.payments = remapPayments(mp, f.days, f.amount);
+      mp.startDate = startDate;
       Object.assign(mp, { name: f.name, amount: f.amount, days: f.days, category: selectedMandatoryCat });
       showToast('Платёж обновлён');
     } else {
@@ -4966,11 +5916,12 @@
             <div class="loan-card-name">${loan.kind === 'split' ? (loan.providerIcon || '🧩') + ' ' + escapeHtml(loan.provider) + ': ' : '💳 '}${escapeHtml(loan.name)}</div>
             <button class="btn-delete-all" style="font-size:11px;" onclick="event.stopPropagation(); deleteLoan('${loan.id}')">Удалить</button>
           </div>
-          <div class="loan-balance">${rub(balance)}<small>остаток из ${rub(loan.principal)}</small></div>
-          <div class="loan-progress"><div class="loan-progress-fill" style="width:${pct}%"></div></div>
+          <div class="loan-balance"><span data-flow="loan:${loan.id}">${rub(balance)}</span><small>остаток из ${rub(loan.principal)}</small></div>
+          <div class="loan-progress"><div class="loan-progress-fill" data-fill="loan:${loan.id}" data-pct="${pct}"></div></div>
           <div class="loan-next">${nextHtml}</div>
         </div>`;
     }).join('');
+    Motion.refresh(box);
   }
 
   function deleteLoan(id) {
@@ -5070,6 +6021,7 @@
   }
 
   function saveLoan() {
+    if (!modalReady('add-loan')) return;
     const f = readLoanForm();
     if (!f.valid) { alert('Укажите сумму, ставку и срок кредита'); return; }
     const res = loanCall('schedule', String(f.principal), String(f.rate), f.months, f.issue, f.payDay, f.type);
@@ -5086,7 +6038,7 @@
       type: f.type,
       penaltyRate: String(f.penaltyRate),
       schedule: res.schedule.map(p => ({ ...p, status: 'unpaid', paidAt: null, paidAmount: null, txId: null })),
-      prepayments: []
+      prepayments: [], addedAt: new Date().toISOString()
     });
     saveSilently();
     closeModal('add-loan');
@@ -5120,19 +6072,21 @@
     if (isSplit) {
       document.getElementById('loan-detail-summary').innerHTML = `
       <div class="loan-calc">
-        Осталось заплатить: <span class="big">${rub(loanBalance(loan))}</span><br>
+        Осталось заплатить: <span class="big" data-flow="loan-big:${loan.id}">${rub(loanBalance(loan))}</span><br>
         Покупка ${rub(loan.principal)} · ${loan.months} ${plural(Number(loan.months), 'часть', 'части', 'частей')} ${SPLIT_INTERVAL_TEXT[loan.interval] || 'раз в 2 недели'} · без переплаты ·
         осталось <strong>${unpaid.length} ${plural(unpaid.length, 'платёж', 'платежа', 'платежей')}</strong>
       </div>`;
     } else document.getElementById('loan-detail-summary').innerHTML = `
       <div class="loan-calc">
-        Остаток долга: <span class="big">${rub(loanBalance(loan))}</span><br>
+        Остаток долга: <span class="big" data-flow="loan-big:${loan.id}">${rub(loanBalance(loan))}</span><br>
         Ставка <strong>${loan.rate}%</strong> · ${loan.type === 'diff' ? 'дифференцированный' : 'аннуитетный'} ·
         осталось <strong>${unpaid.length} ${plural(unpaid.length, 'платёж', 'платежа', 'платежей')}</strong> ·
         неустойка <strong>${loan.penaltyRate}%</strong> годовых
       </div>`;
 
-    document.getElementById('loan-schedule').innerHTML = loan.schedule.map(p => {
+    Motion.refresh(document.getElementById('loan-detail-summary'));
+    const scheduleBox = document.getElementById('loan-schedule');
+    Motion.switches(scheduleBox, () => { scheduleBox.innerHTML = loan.schedule.map(p => {
       const state = paymentState(loan, p, today);
       const paid = p.status === 'paid';
       let overdueHtml = '';
@@ -5153,7 +6107,7 @@
             <button class="switch" role="switch" aria-checked="${paid}" aria-label="Погашено" onclick="togglePayment(${p.n})"><span class="switch-knob"></span></button>
           </div>
         </div>`;
-    }).join('');
+    }).join(''); });
   }
 
   function changePaymentDate(n, value) {
@@ -5173,7 +6127,7 @@
     if (!p) return;
 
     if (p.status === 'paid') {
-      dropDebtOfTx(p.txId);
+      rollbackTx(p.txId);
       data.transactions = data.transactions.filter(t => t.id !== p.txId);
       Object.assign(p, { status: 'unpaid', paidAt: null, paidAmount: null, txId: null });
       showToast(`Платёж №${n} снова не погашен`);
@@ -5187,7 +6141,7 @@
         ...payTxFields('loan', loan.id, n, amount, `${loan.name} №${n}`, opts)
       });
       Object.assign(p, { status: 'paid', paidAt: new Date().toISOString(), paidAmount: amount, txId });
-      showToast(unpaidPayments(loan).length === 0 ? 'Кредит полностью погашен 🎉' : `Платёж №${n} погашен`);
+      showToast(unpaidPayments(loan).length === 0 ? (loan.kind === 'split' ? 'Сплит полностью погашен 🎉' : 'Кредит полностью погашен 🎉') : `Платёж №${n} погашен`);
     }
     saveSilently();
     recalculateEverything();
@@ -5351,6 +6305,7 @@
     if (!imported || !Array.isArray(imported.transactions)) { alert('Файл не похож на копию SmartWallet'); return; }
     if (!confirm(`Заменить текущие данные копией? Операций в копии: ${imported.transactions.length}.`)) return;
     data = normalizeData(imported);
+    Motion.forgetMilestones();
     syncCustomCats();
     saveSilently();
     closeModal('settings');
@@ -5555,6 +6510,15 @@
   // Подписка, выданная админом, приходит сама: раз за запуск спрашиваем сервер.
   // Новый ключ (первая оплата во время пробного периода или продление) включается без вставки.
   const SUB_KEY_SEEN = 'sw_sub_key_seen';
+  // Включение подписки перезагружает экран: ждём, пока человек закончит с открытым окном
+  function activateWhenFree(key) {
+    if (document.querySelector('.modal-overlay.show, #scanner:not([hidden])')) { setTimeout(() => activateWhenFree(key), 5000); return; }
+    try {
+      const res = JSON.parse(License.activate(key) || '{}');
+      if (res.ok) localStorage.setItem(SUB_KEY_SEEN, key);
+    } catch (e) { /* проверим при следующем запуске */ }
+  }
+
   async function syncSubscription() {
     if (typeof License === 'undefined' || !License.getState) return;
     try {
@@ -5569,8 +6533,7 @@
       let seen = '';
       try { seen = localStorage.getItem(SUB_KEY_SEEN) || ''; } catch (e) {}
       if (seen === data.key) return;
-      try { localStorage.setItem(SUB_KEY_SEEN, data.key); } catch (e) {}
-      License.activate(data.key);
+      activateWhenFree(data.key);
     } catch (e) { /* без сети — проверим при следующем запуске */ }
   }
   setTimeout(syncSubscription, 2500);
@@ -5592,18 +6555,27 @@
   }
 
   // ===== ACTIONS & INTERACTIONS =====
+  let pageEntering = false; // идёт смена вкладки: графики строятся заново, а не подменяются на месте
+
   function switchPage(page) {
+    const order = [...document.querySelectorAll('.nav-item')].map(n => n.dataset.page);
+    const shown = document.querySelector('.page.active');
+    const step = shown ? order.indexOf(page) - order.indexOf(shown.id.slice(5)) : 0;
+    if (step) document.getElementById('page-' + page).dataset.dir = step > 0 ? 'next' : 'prev';
+    pageEntering = step !== 0;
     document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
     document.getElementById('page-' + page).classList.add('active');
 
     document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
     document.querySelector(`.nav-item[data-page="${page}"]`)?.classList.add('active');
+    Motion.navTo();
 
     if(page === 'main') renderMainPage();
     if(page === 'goals') updateGoalsPage();
     if(page === 'month') updateMonthPage();
     if(page === 'analytics') updateAnalyticsPage();
     if(page === 'ai') updateAIPage();
+    pageEntering = false;
     const fab = document.getElementById('fab-add');
     if (fab) fab.hidden = page === 'ai';
   }
@@ -6172,6 +7144,7 @@
     if (!d || d.code === 401) return receiptFail('Токен не подошёл. Проверьте его в Настройки → Сканер чеков');
     if (d.code !== 1) return receiptFail(RECEIPT_CODES[d.code] || (typeof d.data === 'string' ? d.data : 'Не удалось получить чек'));
     const j = (d.data && d.data.json) || {};
+    if (Number(j.operationType) === 2) return receiptFail('Это чек возврата. Запишите вернувшуюся сумму как доход');
     const items = (j.items || []).map(it => ({
       name: String(it.name || 'Без названия').trim(),
       sum: Math.round(Number(it.sum) || 0) / 100,
@@ -6359,15 +7332,20 @@
     return s ? s.label : 'отложенные';
   }
 
+  // Хватает ли в выбранной копилке; у статей распределения остаток приложение не ведёт
+  function savingsEnough(key, amount) {
+    const src = savingsSources().find(x => x.key === key);
+    return !!src && (typeof src.balance !== 'number' || src.balance + 0.005 >= amount);
+  }
+
   function borrowFromSavings(key, amount, reason) {
     amount = Math.round(amount * 100) / 100;
     if (!(amount > 0)) return null;
     if (key.startsWith('goal:')) {
-      const g = data.goals.find(x => x.id === key.slice(5));
-      if (g) g.current = Math.max(0, Math.round(((Number(g.current) || 0) - amount) * 100) / 100);
+      moveGoal(key.slice(5), -amount);
     }
     if (!data.savingsDebts) data.savingsDebts = [];
-    const debt = { id: 'debt-' + Date.now(), source: key, label: savingsLabel(key), reason, amount, left: amount, createdAt: new Date().toISOString() };
+    const debt = { id: 'debt-' + Date.now() + '-' + Math.round(Math.random() * 1000), source: key, label: savingsLabel(key), reason, amount, left: amount, createdAt: new Date().toISOString() };
     data.savingsDebts.push(debt);
     return debt;
   }
@@ -6418,8 +7396,7 @@
         savedBefore: 0, reservedNow: reserved ? Math.round(amount * cover * 100) / 100 : 0
       });
       if (d.source.startsWith('goal:')) {
-        const g = data.goals.find(x => x.id === d.source.slice(5));
-        if (g) g.current = Math.round(((Number(g.current) || 0) + amount) * 100) / 100;
+        moveGoal(d.source.slice(5), amount);
       }
       d.left = 0;
       d.returnedAt = new Date().toISOString();
@@ -6473,6 +7450,10 @@
     const d = payDraft;
     if (!d) return;
     const src = (document.querySelector('input[name="pay-src"]:checked') || {}).value || 'balance';
+    if (d.parts.shortfall > 0 && src === 'savings' && !savingsEnough(document.getElementById('pay-savings-src').value, d.parts.shortfall)) {
+      showToast(`Там меньше ${rub(d.parts.shortfall)} — выберите другие отложенные или баланс`);
+      return;
+    }
     const opts = { savingsKey: d.parts.shortfall > 0 && src === 'savings' ? document.getElementById('pay-savings-src').value : null };
     closeModal('pay');
     payDraft = null;
@@ -6566,7 +7547,7 @@
     const start = parseIso(document.getElementById('split-start').value || isoDate(new Date()));
     const firstPaid = document.getElementById('split-first-paid').checked;
     const src = (document.querySelector('input[name="split-src"]:checked') || {}).value || 'balance';
-    const valid = sum > 0 && parts >= 2 && parts <= 24;
+    const valid = parts >= 2 && parts <= 24 && sum / parts >= 0.01;
     const per = valid ? Math.floor(sum / parts * 100) / 100 : 0;
     const schedule = valid ? Array.from({ length: parts }, (_, i) => {
       const amount = i === parts - 1 ? Math.round((sum - per * (parts - 1)) * 100) / 100 : per;
@@ -6598,29 +7579,37 @@
   }
 
   function saveSplit() {
+    if (!modalReady('add-split')) return;
     const f = readSplitForm();
     if (!f.valid) { showFieldError('split-error', 'Укажите сумму и от 2 до 24 частей'); return; }
+    if (f.firstPaid && f.src === 'savings' && !savingsEnough(document.getElementById('split-savings-src').value, Number(f.schedule[0].amount))) {
+      showFieldError('split-error', `Там меньше ${rub(f.schedule[0].amount)} — выберите другие отложенные`);
+      return;
+    }
     const preset = SPLIT_PRESETS[splitPreset];
     const loan = {
       id: 'loan-' + Date.now(), kind: 'split', provider: preset.name, providerIcon: preset.icon,
       name: f.name || preset.name, principal: String(f.sum), rate: '0', months: f.parts,
       issueDate: isoDate(f.start), payDay: f.start.getDate(), type: 'split', penaltyRate: '0', interval: f.interval,
       schedule: f.schedule.map(p => ({ ...p, status: 'unpaid', paidAt: null, paidAmount: null, txId: null })),
-      prepayments: []
+      prepayments: [], addedAt: new Date().toISOString()
     };
+    // Первая часть записывается днём покупки, а не днём добавления
+    const boughtAt = new Date();
+    if (f.start < startOfDay(boughtAt)) boughtAt.setFullYear(f.start.getFullYear(), f.start.getMonth(), f.start.getDate());
     withUndo(() => {
       data.loans.push(loan);
       if (f.firstPaid) {
         const first = loan.schedule[0];
         const amount = Number(first.amount);
-        Object.assign(first, { status: 'paid', paidAt: new Date().toISOString(), paidAmount: amount });
+        Object.assign(first, { status: 'paid', paidAt: boughtAt.toISOString(), paidAmount: amount });
         if (f.src === 'mark') {
           first.outside = true;
         } else {
           const label = `${loan.provider}: ${loan.name} №1`;
           const tx = {
             id: 'tx-' + Date.now() + '-' + Math.round(Math.random() * 1000), type: 'expense', amount,
-            name: label, category: 'loan', date: new Date().toISOString(), loanId: loan.id, savedBefore: 0, reservedNow: 0
+            name: label, category: 'loan', date: boughtAt.toISOString(), loanId: loan.id, savedBefore: 0, reservedNow: 0
           };
           if (f.src === 'savings') {
             const debt = borrowFromSavings(document.getElementById('split-savings-src').value, amount, label);
@@ -6644,16 +7633,55 @@
     }));
   });
 
-  function dropDebtOfTx(txId) {
-    const tx = data.transactions.find(t => t.id === txId);
-    if (!tx || !tx.debtId) return;
-    const d = (data.savingsDebts || []).find(x => x.id === tx.debtId);
-    if (!d) return;
-    if (d.source.startsWith('goal:')) {
-      const g = data.goals.find(x => x.id === d.source.slice(5));
-      if (g) g.current = Math.round(((Number(g.current) || 0) + d.left) * 100) / 100;
+  function moveGoal(goalId, delta) {
+    const g = (data.goals || []).find(x => x.id === goalId);
+    if (!g) return g;
+    // Деньги могли уже уйти из копилки: недостачу помним, чтобы следующий откат не создал лишнего
+    const v = Math.round(((Number(g.current) || 0) - (Number(g.deficit) || 0) + delta) * 100) / 100;
+    g.current = Math.max(0, v);
+    if (v < 0) g.deficit = -v; else delete g.deficit;
+    return g;
+  }
+
+  // Убирает пополнение операции и возвращает его дату: при правке запись остаётся в своём месяце
+  function dropDeposit(goal, amount, source, txId) {
+    if (!goal || !Array.isArray(goal.deposits)) return;
+    const own = txId && goal.deposits.find(dep => dep.txId === txId);
+    if (own) { goal.deposits = goal.deposits.filter(dep => dep.txId !== txId); return own.date; }
+    for (let i = goal.deposits.length - 1; i >= 0; i--) {
+      const dep = goal.deposits[i];
+      if (!dep.txId && dep.source === source && Math.abs(dep.amount - amount) < 0.005) { goal.deposits.splice(i, 1); return dep.date; }
     }
-    data.savingsDebts = data.savingsDebts.filter(x => x.id !== d.id);
+  }
+
+  // Операцию удаляют или отменяют: копилки и долги возвращаются в состояние до неё
+  function rollbackTx(txId) {
+    const tx = data.transactions.find(t => t.id === txId);
+    if (!tx) return;
+    const debt = tx.debtId && (data.savingsDebts || []).find(x => x.id === tx.debtId);
+    if (tx.savingsReturn) {
+      // Отмена возврата: деньги снова должны копилке
+      if (debt) {
+        if (debt.source.startsWith('goal:')) moveGoal(debt.source.slice(5), -tx.amount);
+        debt.left = tx.amount;
+        delete debt.returnedAt;
+      }
+    } else if (debt) {
+      // Отмена оплаты из отложенных: взятое возвращается, а возврат, если был, больше не нужен
+      if (debt.source.startsWith('goal:')) moveGoal(debt.source.slice(5), debt.left);
+      data.savingsDebts = data.savingsDebts.filter(x => x.id !== debt.id);
+      data.transactions = data.transactions.filter(t => !(t.savingsReturn && t.debtId === debt.id));
+    } else if (tx.type === 'expense' && String(tx.id).startsWith('tx-auto-g-')) {
+      const goal = data.goals.find(g => tx.goalId ? g.id === tx.goalId : tx.name === 'В копилку: ' + g.name);
+      if (goal) { moveGoal(goal.id, -tx.amount); dropDeposit(goal, tx.amount, 'manual', tx.id); }
+    }
+    (tx.goalShares || []).forEach(sh => dropDeposit(moveGoal(sh.goalId, -sh.amount), sh.amount, 'auto', tx.id));
+  }
+
+  // Пока окно закрывается, второе нажатие не должно записать операцию ещё раз
+  function modalReady(name) {
+    const el = document.getElementById('modal-' + name);
+    return el.classList.contains('show') && !el.classList.contains('closing');
   }
 
   // Шторка уезжает вниз за 220 мс (быстрее, чем выезжает), потом окно скрывается
@@ -6661,23 +7689,24 @@
 
   function openModal(name) {
     const el = document.getElementById('modal-' + name);
+    const wasOpen = el.classList.contains('show'), wasClosing = el.classList.contains('closing');
     clearTimeout(el._closeTimer);
     el.classList.remove('closing');
     el.classList.add('show');
     if(name === 'dist-settings') openDistSettings();
     if(name === 'daily-settings') document.getElementById('daily-limit-input').value = data.dailyLimit || '';
     if(name === 'add-goal') resetGoalModal();
+    if (!wasOpen || wasClosing) Motion.sheetIn(el, wasClosing);
   }
 
   function closeModal(name) {
     const el = document.getElementById('modal-' + name);
     if (el.classList.contains('show') && !el.classList.contains('closing')) {
       el.classList.add('closing');
-      el._closeTimer = setTimeout(() => el.classList.remove('show', 'closing'), MODAL_EXIT_MS);
-    }
-
-    if (name === 'add-ops' && window.pendingQueue && window.pendingQueue.length > 0) {
-      setTimeout(processNextInQueue, 400);
+      Motion.sheetOut(el, MODAL_EXIT_MS);
+      el._closeTimer = setTimeout(() => { el.classList.remove('show', 'closing'); Motion.sheetGone(el); }, MODAL_EXIT_MS);
+      // Следующее уведомление — один раз на закрытие, второе нажатие не должно его пропустить
+      if (name === 'add-ops' && window.pendingQueue && window.pendingQueue.length > 0) setTimeout(processNextInQueue, 400);
     }
   }
 
@@ -6704,6 +7733,7 @@
     const before = JSON.stringify(data);
     return () => {
       data = normalizeData(JSON.parse(before));
+      Motion.forgetMilestones(); // «Отменить» — не повод для праздника
       saveSilently();
       recalculateEverything();
       if (typeof updateGoalsPage === 'function') updateGoalsPage();
@@ -6975,10 +8005,12 @@
 
     if (g.autoDist) {
       if (!confirm(`Отключить автораспределение для «${g.name}»? Копилка останется только для ручных пополнений.`)) return;
+      freezeSpendPct();
       g.autoDist = false;
       data.distPct.spending = (data.distPct.spending || 0) + (Number(g.pct) || 0);
     } else {
       if (!confirm(`Включить автораспределение для «${g.name}»? Ей достанется ${Number(g.pct) || 10}% с каждого дохода.`)) return;
+      freezeSpendPct();
       g.pct = Number(g.pct) || 10;
       g.autoDist = true;
       const overflow = getDistTotal() - 100;
@@ -7061,8 +8093,8 @@
       `;
     } else if (t === 'vakhta') {
       const start = tempScheme.vakhtaStart
-        ? new Date(tempScheme.vakhtaStart).toISOString().slice(0, 10)
-        : new Date().toISOString().slice(0, 10);
+        ? isoDate(new Date(tempScheme.vakhtaStart))
+        : isoDate(new Date());
       box.innerHTML = `
         <div class="scheme-field">
           <label>Дата начала вахты</label>
@@ -7142,6 +8174,7 @@
 
   function setOpsType(type) {
     currentOpsType = type;
+    document.querySelector('.ops-type').dataset.v = type;
     document.querySelectorAll('.ops-type button').forEach(b => {
       const on = b.dataset.type === type;
       b.classList.toggle('active', on);
@@ -7168,7 +8201,7 @@
       item.className = 'category-item' + (c.id === selectedCatId ? ' selected' : '');
       item.id = `cat-item-${c.id}`;
       item.setAttribute('aria-pressed', c.id === selectedCatId ? 'true' : 'false');
-      item.innerHTML = `<span class="cat-icon">${c.icon}</span><span>${c.name}</span>`;
+      item.innerHTML = `<span class="cat-icon">${escapeHtml(c.icon)}</span><span>${escapeHtml(c.name)}</span>`;
       item.onclick = () => {
         grid.querySelectorAll('.category-item').forEach(x => { x.classList.remove('selected'); x.setAttribute('aria-pressed', 'false'); });
         item.classList.add('selected');
@@ -7298,7 +8331,8 @@
   }
 
   function submitOps() {
-    const amt = parseFloat(String(document.getElementById('ops-amount').value).replace(',', '.'));
+    if (!modalReady('add-ops')) return;
+    const amt = Math.round(parseFloat(String(document.getElementById('ops-amount').value).replace(',', '.')) * 100) / 100;
     const name = document.getElementById('ops-name').value.trim();
 
     if (!amt || amt <= 0) { showOpsError('Введите сумму больше нуля'); document.getElementById('ops-amount').focus(); return; }
@@ -7322,17 +8356,14 @@
     data.transactions.push(newTx);
 
     if(currentOpsType === 'income') {
-      distributeIncome(amt);
+      const shares = distributeIncome(amt, newTx.id);
+      if (shares.length) newTx.goalShares = shares;
     }
 
     closeModal('add-ops');
     recalculateEverything();
     saveSilently();
     showToast(currentOpsType === 'income' ? `Доход ${rub(amt)} добавлен` : `Расход ${rub(amt)} добавлен`);
-
-    if (window.pendingQueue && window.pendingQueue.length > 0) {
-      setTimeout(processNextInQueue, 400);
-    }
   }
 
   function saveEditedOp(amt, name) {
@@ -7344,8 +8375,44 @@
       t.name = name;
       t.date = opsDateFrom(t.date).toISOString();
       if (!linked) {
-        // Доход вырос — копилкам с автораспределением достаётся их доля прибавки, как при новом доходе
-        if (t.type === 'income' && currentOpsType === 'income' && delta > 0) distributeIncome(delta);
+        const was = t.goalShares || [];
+        if (t.type === 'income' && currentOpsType !== 'income') {
+          rollbackTx(t.id); // доход стал расходом — доли копилок возвращаются
+          delete t.goalShares;
+          delete t.sharesBase;
+          delete t.spendPct;
+        } else if (currentOpsType === 'income' && t.type !== 'income') {
+          t.goalShares = distributeIncome(amt, t.id);
+        } else if (t.type === 'income' && delta < 0 && was.length) {
+          // Доход уменьшился — доли копилок уменьшаются во столько же раз. У старых доходов
+          // известна только доля прибавки (сверх sharesBase), её и забираем
+          const base = Number(t.sharesBase) || 0;
+          const k = t.amount > base ? Math.max(0, amt - base) / (t.amount - base) : 0;
+          was.forEach(sh => {
+            const next = Math.round(sh.amount * k);
+            const goal = moveGoal(sh.goalId, next - sh.amount);
+            const date = dropDeposit(goal, sh.amount, 'auto', t.id) || t.date;
+            if (goal && next > 0) recordGoalDeposit(goal, next, 'auto', t.id, date);
+            sh.amount = next;
+          });
+          t.goalShares = was.filter(sh => sh.amount > 0);
+          if (base > amt) t.sharesBase = amt;
+        } else if (t.type === 'income' && delta > 0) {
+          if (!t.goalShares) t.sharesBase = t.amount;
+          const dates = {};
+          was.forEach(sh => { dates[sh.goalId] = dropDeposit(data.goals.find(g => g.id === sh.goalId), sh.amount, 'auto', t.id); });
+          distributeIncome(delta, t.id).forEach(sh => {
+            const old = was.find(x => x.goalId === sh.goalId);
+            if (old) old.amount += sh.amount; else was.push(sh);
+          });
+          // Одна запись на доход, с прежней датой: иначе прогноз считает правку новым пополнением
+          was.forEach(sh => {
+            const goal = data.goals.find(g => g.id === sh.goalId);
+            dropDeposit(goal, sh.amount, 'auto', t.id);
+            if (goal) recordGoalDeposit(goal, sh.amount, 'auto', t.id, dates[sh.goalId] || t.date);
+          });
+          if (was.length) t.goalShares = was;
+        }
         t.amount = amt;
         t.type = currentOpsType;
         t.category = selectedCatId;
@@ -7361,7 +8428,13 @@
 
   // Без окна подтверждения: удаление сразу, а в сообщении — «Отменить»
   function deleteSingleTransaction(id) {
+    // После досрочного взноса график пересчитан — вернуть старый по одной операции нельзя
+    if ((data.loans || []).some(l => (l.prepayments || []).some(x => x.txId === id))) {
+      showToast('Досрочный взнос изменил график кредита, удалить его отдельно нельзя');
+      return;
+    }
     withUndo(() => {
+      rollbackTx(id);
       data.transactions = data.transactions.filter(t => t.id !== id);
       unlinkLoanTransaction(id);
       unlinkMandatoryTransaction(id);
@@ -7376,11 +8449,16 @@
       showToast("Список операций уже пуст");
       return;
     }
-    if(confirm("Вы уверены, что хотите полностью очистить ВСЕ последние операции? Это действие нельзя будет отменить.")) {
-      data.transactions = [];
-      recalculateEverything();
-      saveSilently();
-      showToast("Все операции успешно удалены");
+    if(confirm("Вы уверены, что хотите полностью очистить ВСЕ последние операции? Оплаченные платежи останутся оплаченными, копилки не изменятся.")) {
+      withUndo(() => {
+        // Операций больше нет, но сроки закрыты: иначе оплаченное снова стало бы просрочкой
+        (data.loans || []).forEach(l => l.schedule.forEach(x => { if (x.txId) Object.assign(x, { txId: null, outside: true }); }));
+        (data.mandatoryPayments || []).forEach(mp => mp.payments.forEach(x => { if (x.txId) Object.assign(x, { txId: null, outside: true }); }));
+        data.transactions = [];
+        recalculateEverything();
+        saveSilently();
+        showToast("Все операции удалены");
+      });
     }
   }
 
@@ -7508,11 +8586,13 @@
   }
 
   function saveDistSettings() {
+    if (!distDraft) return;
     const sum = draftTotal();
     if (sum !== 100) {
       showToast(`Сумма процентов ${sum}% — нужно ровно 100%`);
       return;
     }
+    freezeSpendPct();
     data.distBuckets = distDraft.buckets;
     data.distPct = distDraft.pct;
     getAutoGoals().forEach(g => { g.pct = distDraft.goalPct[g.id] || 0; });
@@ -7537,6 +8617,8 @@
   }
 
   function resetGoalModal() {
+    document.getElementById('new-goal-name').value = '';
+    document.getElementById('new-goal-target').value = '';
     const sw = document.getElementById('new-goal-autodist-switch');
     if (sw) sw.setAttribute('aria-checked', 'false');
     const box = document.getElementById('new-goal-pct-box');
@@ -7548,6 +8630,7 @@
   }
 
   function submitNewGoal() {
+    if (!modalReady('add-goal')) return;
     const name = document.getElementById('new-goal-name').value.trim();
     const target = parseFloat(document.getElementById('new-goal-target').value);
 
@@ -7562,6 +8645,7 @@
     const deadline = deadlineVal ? new Date(deadlineVal + 'T00:00:00').toISOString() : null;
 
     if (autoDist) {
+      freezeSpendPct();
       const total = getDistTotal() + pct;
       if (total > 100) {
         const overflow = total - 100;
@@ -7604,6 +8688,7 @@
       ? `Удалить копилку «${removed.name}»? В ней ${rub(held)}: приложение перестанет их учитывать, сами деньги останутся там, где вы их храните.`
       : `Удалить копилку «${removed.name}»?`;
     if (!confirm(msg)) return;
+    freezeSpendPct();
     data.goals = data.goals.filter(g => g.id !== id);
     if (removed && removed.autoDist) {
       data.distPct.spending = (data.distPct.spending || 0) + (Number(removed.pct) || 0);
@@ -7620,7 +8705,8 @@
     document.getElementById('deposit-goal-amount').value = '';
 
     document.getElementById('deposit-goal-submit').onclick = () => {
-      const val = parseFloat(document.getElementById('deposit-goal-amount').value);
+      if (!modalReady('deposit-goal')) return;
+      const val = Math.round(parseFloat(String(document.getElementById('deposit-goal-amount').value).replace(',', '.')) * 100) / 100;
       if(!val || val <= 0) { alert("Укажите сумму пополнения"); return; }
 
       triggerHourglassAnimation(activeDepositGoalId, val);
@@ -7630,9 +8716,25 @@
     openModal('deposit-goal');
   }
 
+  let pourEndsAt = 0; // до этого момента в часы падают монеты
+
   function triggerHourglassAnimation(goalId, amount) {
     const goal = data.goals.find(g => g.id === goalId);
     if(!goal) return;
+    pourEndsAt = Date.now() + 1500;
+    const before = Number(goal.current) || 0;
+    withUndo(() => {
+      const txId = 'tx-auto-g-' + Date.now() + '-' + Math.round(Math.random() * 1000);
+      moveGoal(goal.id, amount);
+      recordGoalDeposit(goal, amount, 'manual', txId);
+      data.transactions.push({
+        id: txId, goalId: goal.id,
+        type: 'expense', amount, name: `В копилку: ${goal.name}`, category: 'other_exp', date: new Date().toISOString()
+      });
+      saveSilently();
+      recalculateEverything();
+      showToast(`В «${goal.name}» внесено ${rub(amount)}`);
+    });
 
     const stream = document.getElementById(`sand-stream-${goalId}`);
     if(stream) stream.style.display = 'block';
@@ -7641,57 +8743,23 @@
     if(scene) scene.classList.add('hourglass-bounce');
 
     // Песок плавно перетекает к новому уровню, пока падают купюры (transition в CSS)
-    const newPct = goal.target > 0 ? Math.min(100, Math.round(((goal.current + amount) / goal.target) * 100)) : 100;
-    const sand = document.querySelectorAll(`#hourglass-svg-${goalId} path`);
-    if (sand.length >= 4) {
-      sand[2].style.transform = `scaleY(${1 - newPct / 100})`;
-      sand[3].style.transform = `scaleY(${newPct / 100})`;
+    const newPct = goal.target > 0 ? Math.min(100, Math.round(((before + amount) / goal.target) * 100)) : 100;
+    const glass = document.getElementById(`hourglass-svg-${goalId}`);
+    if (glass) {
+      glass.querySelector('.sand-top').style.transform = `translateY(${Motion.sandTop(newPct)}px)`;
+      glass.querySelector('.sand-bot').style.transform = `translateY(${Motion.sandBottom(newPct)}px)`;
     }
 
-    const billsContainer = document.getElementById(`bills-container-${goalId}`);
-
-    for(let i=0; i<5; i++) {
-      setTimeout(() => {
-        const bill = document.createElement('div');
-        bill.className = 'falling-bill';
-        bill.textContent = ['💵','🪙','✨'][Math.floor(Math.random()*3)];
-        bill.style.left = `${30 + Math.random()*40}%`;
-        billsContainer.appendChild(bill);
-
-        setTimeout(() => {
-          const sparkle = document.createElement('div');
-          sparkle.className = 'sparkle';
-          sparkle.style.left = '50%';
-          sparkle.style.top = '170px';
-          billsContainer.appendChild(sparkle);
-          setTimeout(() => sparkle.remove(), 520);
-          bill.remove();
-        }, 820);
-
-      }, i * 110);
-    }
+    // Монеты и купюры летят к песку, ударяются и тонут — путь считает Motion.pour
+    const oldPct = goal.target > 0 ? Math.min(100, (before / goal.target) * 100) : 100;
+    Motion.pour(goalId, oldPct, newPct);
 
     setTimeout(() => {
       if(stream) stream.style.display = 'none';
       if(scene) scene.classList.remove('hourglass-bounce');
 
-      goal.current += amount;
-      recordGoalDeposit(goal, amount, 'manual');
-
-      data.transactions.push({
-        id: 'tx-auto-g-' + Date.now(),
-        type: 'expense',
-        amount: amount,
-        name: `В копилку: ${goal.name}`,
-        category: 'other_exp',
-        date: new Date().toISOString()
-      });
-
-      recalculateEverything();
       updateGoalsPage();
-      saveSilently();
-      showToast(`Успешно внесено ${amount} ₽! Часы запущены.`);
-    }, 1500); // после последней купюры (110 мс × 4 + 820 мс полёта), чтобы перерисовка не обрывала её
+    }, 1500); // после последней монеты (Motion.pour укладывается в это время), чтобы перерисовка не обрывала её
   }
 
   // ===== СИСТЕМА ОЧЕРЕДИ УВЕДОМЛЕНИЙ И СКАНЕР ЧЕКОВ =====
@@ -7727,11 +8795,18 @@ function processNextInQueue() {
 function handlePushNotification(pushText) {
   try {
       // Убираем пробелы (1 000 -> 1000)
-      const cleanText = pushText.replace(/(\d)\s+(?=\d)/g, '$1');
+      // …но только внутри одного числа: «*1234 500 ₽» — это карта и 500 ₽, а не 1 234 500.
+      // «1.234,50» — точка отделяет тысячи
+      const cleanText = pushText
+        .replace(/(?:\*+\s?|[•·]{2,}\s?|[•·])\d{4}(?!\d)(?!\s*(?:₽|руб|р(?![а-яё])|RUB))/gi, ' ')
+        .replace(/(^|[^a-zа-яё\d])[xх]{2,}\s?\d{4}(?!\d)(?!\s*(?:₽|руб|р(?![а-яё])|RUB))/gi, '$1 ')
+        .replace(/\d{1,2}[:.]\d{2}(?::\d{2})?(?=\s+\d)/g, ' ')
+        .replace(/(^|[^\d.,])(\d{1,3})((?:[\s\u00A0]\d{3})+)(?!\d)/g, (m, a, b, c) => a + b + c.replace(/[\s\u00A0]/g, ''))
+        .replace(/(\d)\.(?=\d{3},\d)/g, '$1');
       // Отрезаем баланс
       const textWithoutBalance = cleanText.replace(/(баланс|остаток|доступно).*?(\d+[\.,]?\d*)\s*(RUB|руб|р|₽)?/gi, '');
 
-      let amountMatch = textWithoutBalance.match(/(\d+[\.,]?\d*)\s*(RUB|руб|р|₽)/i);
+      let amountMatch = textWithoutBalance.match(/(\d+[\.,]?\d*)\s*(RUB|руб|р(?![а-яё])|₽)/i);
 
       // Если значка валюты нет, но это Mir Pay - берем первую цифру
       if (!amountMatch && /списание|покупка|перевод|оплата|mirpay|мир пей|mir pay/i.test(textWithoutBalance)) {
@@ -7742,7 +8817,7 @@ function handlePushNotification(pushText) {
         const parsedAmount = parseFloat(amountMatch[1].replace(',', '.'));
         const lowerText = pushText.toLowerCase();
 
-        if (lowerText.includes('пополнение') || lowerText.includes('зачисление') || lowerText.includes('входящий')) {
+        if (lowerText.includes('возврат') || lowerText.includes('пополнение') || lowerText.includes('зачисление') || lowerText.includes('входящий')) {
             openAddOps('income');
         } else {
             openAddOps('expense');

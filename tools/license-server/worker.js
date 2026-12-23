@@ -275,7 +275,10 @@ async function issueSub(request, env, secrets) {
     plan = 'T';
     const from = prev && prev.plan === 'T' && prev.expiry > today ? prev.expiry : today;
     const d = new Date(from * 86400000);
+    const day = d.getUTCDate();
     d.setUTCMonth(d.getUTCMonth() + months);
+    // 31 января + 1 месяц — это 28 февраля, а не 3 марта
+    if (d.getUTCDate() !== day) d.setUTCDate(0);
     expiry = Math.floor(d.getTime() / 86400000);
   }
   const key = await signLicense(secrets.privateKey, device, plan, expiry);
